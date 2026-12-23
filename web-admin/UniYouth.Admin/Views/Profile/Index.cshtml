@@ -1,4 +1,4 @@
-﻿@model UniYouth.Admin.Models.ViewModels.Profile.ProfileIndexViewModel
+@model UniYouth.Admin.Models.ViewModels.Profile.ProfileIndexViewModel
 @{
     ViewData["Title"] = "Thông tin cá nhân";
     ViewData["PageSubtitle"] = "Quản lý hồ sơ, avatar và bảo mật tài khoản quản trị.";
@@ -9,14 +9,24 @@
 
 <partial name="UI/_PageHeader" />
 
-<div class="profile-page">
+<nav class="uy-task-nav" aria-label="Cài đặt tài khoản">
+    <a href="#profile-avatar"><i class="bi bi-person-circle" aria-hidden="true"></i>Ảnh đại diện</a>
+    <a href="#profile-information"><i class="bi bi-person-badge" aria-hidden="true"></i>Thông tin hiện tại</a>
+    <a href="#profile-editing"><i class="bi bi-pencil-square" aria-hidden="true"></i>Chỉnh sửa hồ sơ</a>
+    <a href="#profile-security"><i class="bi bi-shield-lock" aria-hidden="true"></i>Đổi mật khẩu</a>
+</nav>
 
-    <div class="card uy-section-card profile-avatar-card text-center">
+<div class="profile-page uy-profile-settings">
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+    <div id="profile-avatar" tabindex="-1" class="uy-task-section card uy-section-card profile-avatar-card text-center">
         @{
             var avatarUrl = Model.Profile?.AvatarUrl;
             var hasAvatar = !string.IsNullOrWhiteSpace(avatarUrl);
         }
 
+        <h2 class="h5 mb-3">Ảnh đại diện</h2>
         <div class="avatar-wrapper">
             @if (hasAvatar)
             {
@@ -43,9 +53,8 @@
 
     </div>
 
-    <div class="row g-4">
-        <div class="col-lg-4">
-            <div class="card uy-section-card profile-info-card">
+
+            <div id="profile-information" tabindex="-1" class="uy-task-section card uy-section-card profile-info-card">
                 <h2 class="profile-card-title">
                     <i class="bi bi-person-badge"></i>
                     Thông tin hiện tại
@@ -115,7 +124,7 @@
         </div>
 
         <div class="col-lg-8">
-            <div class="card uy-section-card profile-form-card">
+            <div id="profile-editing" tabindex="-1" class="uy-task-section card uy-section-card profile-form-card">
                 <h2 class="profile-card-title">
                     <i class="bi bi-pencil-square"></i>
                     Cập nhật thông tin
@@ -223,7 +232,7 @@
                 </form>
             </div>
 
-            <div class="card uy-section-card profile-form-card">
+            <div id="profile-security" tabindex="-1" class="uy-task-section card uy-section-card profile-form-card">
                 <h2 class="profile-card-title">
                     <i class="bi bi-shield-lock"></i>
                     Đổi mật khẩu

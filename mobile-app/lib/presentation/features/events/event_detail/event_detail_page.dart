@@ -1,8 +1,10 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+
+import '../../../shared/uniyouth_theme.dart';
 
 import '../../../../../core/error/attendance_error_mapper.dart';
 import '../../../../../core/network/retry_policy/rate_limit_policy.dart';
@@ -23,18 +25,17 @@ import 'state/event_detail_notifier.dart';
 import 'state/event_detail_provider.dart';
 import 'state/event_detail_state.dart';
 
-const _kBlue = Color(0xFF1565C0);
-const _kBlueDark = Color(0xFF0D47A1);
+const _kBlue = UniYouthTheme.primary;
 const _kBlueMid = Color(0xFF1976D2);
 const _kBlueSky = Color(0xFF42A5F5);
-const _kBlueLight = Color(0xFFE3F2FD);
-const _kCyan = Color(0xFF00BCD4);
-const _kBg = Color(0xFFF0F7FF);
-const _kTextDark = Color(0xFF0D1B2A);
-const _kTextMid = Color(0xFF546E7A);
-const _kSuccess = Color(0xFF2E7D32);
+const _kBlueLight = UniYouthTheme.primaryLight;
+const _kCyan = UniYouthTheme.teal;
+const _kBg = UniYouthTheme.canvas;
+const _kTextDark = UniYouthTheme.ink;
+const _kTextMid = UniYouthTheme.muted;
+const _kSuccess = UniYouthTheme.success;
 const _kWarn = Color(0xFFEF6C00);
-const _kDanger = Color(0xFFC62828);
+const _kDanger = UniYouthTheme.danger;
 
 class EventDetailPage extends ConsumerStatefulWidget {
   const EventDetailPage({
@@ -123,6 +124,7 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
         arguments: AttendanceQrScanPageArgs(
           popOnSuccess: true,
           enableFaceVerification: enableFaceVerification,
+          expectedEventId: widget.eventId,
         ),
       );
       if (!mounted) {
@@ -132,7 +134,9 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
           .read(_eventDetailStateProvider.notifier)
           .handleCheckInResult(didCheckIn: result == true);
     } finally {
-      ref.read(_eventDetailStateProvider.notifier).setOpeningCheckIn(false);
+      if (mounted) {
+        ref.read(_eventDetailStateProvider.notifier).setOpeningCheckIn(false);
+      }
     }
   }
 
@@ -259,35 +263,32 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverAppBar(
-            expandedHeight: 260,
+            expandedHeight: 160,
             pinned: true,
-            backgroundColor: _kBlueDark,
-            foregroundColor: Colors.white,
+            title: const Text('Chi tiết sự kiện'),
+            backgroundColor: UniYouthTheme.skySurface,
+            foregroundColor: UniYouthTheme.ink,
             flexibleSpace: FlexibleSpaceBar(
-              background: Stack(
-                fit: StackFit.expand,
+              background: Padding(
+                padding: const EdgeInsets.only(top: 56),
+                child: _HeroMediaCarousel(images: detail.images),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _HeroMediaCarousel(images: detail.images),
-                  Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Color(0x330D47A1),
-                          Color(0x660D47A1),
-                          Color(0xE60D1B2A),
-                        ],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                      ),
-                    ),
-                  ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 96, 20, 24),
+                    padding: const EdgeInsets.fromLTRB(4, 2, 4, 18),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        if ((detail.eventType?.typeName ?? '').trim().isNotEmpty)
+                        if ((detail.eventType?.typeName ?? '')
+                            .trim()
+                            .isNotEmpty)
                           Container(
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.symmetric(
@@ -295,22 +296,24 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
+                              color: UniYouthTheme.primaryLight,
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
                               detail.eventType?.typeName ?? '',
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: _kTextDark,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                         Text(
-                          detail.eventName.isEmpty ? 'Sự kiện' : detail.eventName,
+                          detail.eventName.isEmpty
+                              ? 'Sự kiện'
+                              : detail.eventName,
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: _kTextDark,
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
                             height: 1.25,
@@ -327,11 +330,9 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
                               label: detail.statusName ?? 'Không rõ',
                               color: statusColor,
                             ),
-                            if (detail.hasAvailableSlots)
-                              const _HeroBadge(
-                                label: 'Còn chỗ',
-                                color: _kCyan,
-                              ),
+                            if (!detail.isRegistrationClosed &&
+                                detail.hasAvailableSlots)
+                              const _HeroBadge(label: 'Còn chỗ', color: _kCyan),
                             if (detail.isRegistrationClosed)
                               const _HeroBadge(
                                 label: 'Hết hạn đăng ký',
@@ -347,16 +348,14 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                  _SectionTitle(title: 'Đăng ký của tôi'),
+                  const SizedBox(height: 8),
+                  _buildRegistrationSection(state),
+                  const SizedBox(height: 16),
+                  _SectionTitle(title: 'Điểm danh của tôi'),
+                  const SizedBox(height: 8),
+                  _buildAttendanceSection(state),
+                  const SizedBox(height: 20),
                   _SectionTitle(title: 'Điều kiện tham gia & điểm danh'),
                   const SizedBox(height: 8),
                   _InfoCard(
@@ -489,13 +488,6 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  _SectionTitle(title: 'Đăng ký của tôi'),
-                  const SizedBox(height: 8),
-                  _buildRegistrationSection(state),
-                  const SizedBox(height: 16),
-                  _SectionTitle(title: 'Điểm danh của tôi'),
-                  const SizedBox(height: 8),
-                  _buildAttendanceSection(state),
                 ],
               ),
             ),
@@ -535,7 +527,10 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
               style: const TextStyle(fontSize: 13, color: _kDanger),
             ),
             const SizedBox(height: 10),
-            _SecondaryButton(label: 'Tải lại', onTap: _loadMyRegistrationStatus),
+            _SecondaryButton(
+              label: 'Tải lại',
+              onTap: _loadMyRegistrationStatus,
+            ),
           ],
         ),
       );
@@ -567,8 +562,7 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
             const _CalloutCard(
               icon: Icons.info_outline_rounded,
               title: 'Bạn chưa đăng ký sự kiện này',
-              message:
-                  'Bạn cần đăng ký hợp lệ trước khi có thể quét QR để điểm danh.',
+              message: 'Bạn cần đăng ký hợp lệ trước khi có thể quét QR để điểm danh.',
               color: _kBlueMid,
             ),
             if (registerDisabledReason != null) ...[
@@ -674,8 +668,7 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
           const _CalloutCard(
             icon: Icons.verified_user_outlined,
             title: 'Bạn đã đủ điều kiện mở máy quét QR',
-            message:
-                'Khi sự kiện bắt đầu, quay lại mục điểm danh bên dưới để quét QR.',
+            message: 'Khi sự kiện bắt đầu, quay lại mục điểm danh bên dưới để quét QR.',
             color: _kSuccess,
           ),
           const SizedBox(height: 10),
@@ -768,8 +761,7 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
             const _CalloutCard(
               icon: Icons.warning_amber_rounded,
               title: 'Điểm danh chưa hợp lệ',
-              message:
-                  'Lượt check-in đã được ghi nhận nhưng chưa đạt điều kiện xác nhận.',
+              message: 'Lượt check-in đã được ghi nhận nhưng chưa đạt điều kiện xác nhận.',
               color: _kWarn,
             ),
             const SizedBox(height: 10),
@@ -797,8 +789,7 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
             const _CalloutCard(
               icon: Icons.refresh_rounded,
               title: 'Bước tiếp theo',
-              message:
-                  'Nếu ban tổ chức còn mở điểm danh, hãy quay lại máy quét QR để thử lại với GPS ổn định hơn hoặc chụp khuôn mặt rõ hơn.',
+              message: 'Nếu ban tổ chức còn mở điểm danh, hãy quay lại máy quét QR để thử lại với GPS ổn định hơn hoặc chụp khuôn mặt rõ hơn.',
               color: _kWarn,
             ),
           ],
@@ -811,8 +802,7 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
         child: _CalloutCard(
           icon: Icons.verified_rounded,
           title: 'Bạn đã điểm danh thành công',
-          message:
-              'Hệ thống đã ghi nhận check-in của bạn. Điểm thưởng sẽ được cộng tự động nếu sự kiện có cấu hình điểm.',
+          message: 'Hệ thống đã ghi nhận check-in của bạn. Điểm thưởng sẽ được cộng tự động nếu sự kiện có cấu hình điểm.',
           color: _kSuccess,
         ),
       );
@@ -834,17 +824,14 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
           const _CalloutCard(
             icon: Icons.schedule_outlined,
             title: 'Điều kiện mở check-in',
-            message:
-                'Check-in chỉ hợp lệ khi sự kiện đang diễn ra, bạn đứng đúng khu vực và hoàn tất các bước xác thực mà sự kiện yêu cầu.',
+            message: 'Check-in chỉ hợp lệ khi sự kiện đang diễn ra, bạn đứng đúng khu vực và hoàn tất các bước xác thực mà sự kiện yêu cầu.',
             color: _kBlueMid,
           ),
           const SizedBox(height: 10),
           _CalloutCard(
             icon: Icons.place_outlined,
             title: 'Lưu ý vị trí',
-            message: detail != null
-                ? _buildLocationGuidance(detail)
-                : 'Kiểm tra vị trí theo hướng dẫn của ban tổ chức trước khi quét QR.',
+            message: detail != null ? _buildLocationGuidance(detail) : 'Kiểm tra vị trí theo hướng dẫn của ban tổ chức trước khi quét QR.',
             color: const Color(0xFF00897B),
           ),
           if (detail?.enableFaceVerification == true) ...[
@@ -852,8 +839,7 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
             const _CalloutCard(
               icon: Icons.face_retouching_natural_rounded,
               title: 'Sự kiện có xác thực khuôn mặt',
-              message:
-                  'Sau khi quét QR và lấy GPS, ứng dụng sẽ yêu cầu chụp khuôn mặt trước khi gửi check-in.',
+              message: 'Sau khi quét QR và lấy GPS, ứng dụng sẽ yêu cầu chụp khuôn mặt trước khi gửi check-in.',
               color: _kSuccess,
             ),
           ],
@@ -865,17 +851,13 @@ class _EventDetailPageState extends ConsumerState<EventDetailPage> {
             onTap: state.isOpeningCheckIn || !isRegistered
                 ? null
                 : _openCheckInScanner,
-            gradientColors: const [Color(0xFF00BCD4), Color(0xFF0097A7)],
+            gradientColors: const [UniYouthTheme.teal, Color(0xFF0097A7)],
           ),
           if (!isRegistered) ...[
             const SizedBox(height: 8),
             const Text(
               'Nút quét QR chỉ bật sau khi bạn đăng ký hợp lệ.',
-              style: TextStyle(
-                fontSize: 12,
-                color: _kTextMid,
-                height: 1.4,
-              ),
+              style: TextStyle(fontSize: 12, color: _kTextMid, height: 1.4),
             ),
           ],
         ],
@@ -900,7 +882,11 @@ class _HeroMediaCarousel extends StatelessWidget {
       return Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [_kBlueDark, _kBlueMid, Color(0xFF0288D1)],
+            colors: [
+              UniYouthTheme.lilacSurface,
+              UniYouthTheme.skySurface,
+              UniYouthTheme.mintSurface,
+            ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -1011,7 +997,10 @@ class _HeroImageCarouselState extends State<_HeroImageCarousel> {
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: List.generate(widget.imageUrls.length, (index) {
@@ -1058,12 +1047,14 @@ class _SectionTitle extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w900,
-            color: _kTextDark,
+        Flexible(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              color: _kTextDark,
+            ),
           ),
         ),
       ],

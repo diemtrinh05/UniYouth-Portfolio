@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../shared/uniyouth_motion.dart';
+
+import '../shared/uniyouth_theme.dart';
 
 class BottomNavigationTabItem {
   const BottomNavigationTabItem({
@@ -12,71 +17,66 @@ class BottomNavigationTabItem {
   final IconData inactiveIcon;
 }
 
-const _kBlue = Color(0xFF1565C0);
-const _kBlueLight = Color(0xFFE3F2FD);
-const _kTextMid = Color(0xFF546E7A);
-
 class UniYouthBottomNavigation extends StatelessWidget {
   const UniYouthBottomNavigation({
     super.key,
     required this.tabs,
     required this.selectedIndex,
     required this.onSelectTab,
+    required this.onScanTap,
   }) : assert(tabs.length == 4, 'Bottom navigation requires exactly 4 tabs.');
 
   final List<BottomNavigationTabItem> tabs;
   final int selectedIndex;
   final ValueChanged<int> onSelectTab;
+  final VoidCallback onScanTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: _kBlue.withValues(alpha: 0.12),
-            blurRadius: 24,
-            offset: const Offset(0, -4),
-          ),
-        ],
+    Widget tab(int index) => Expanded(
+      child: _BottomNavigationTabButton(
+        tab: tabs[index],
+        isSelected: selectedIndex == index,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onSelectTab(index);
+        },
       ),
+    );
+    return Material(
+      color: UniYouthTheme.canvas,
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            children: [
-              Expanded(
-                child: _BottomNavigationTabButton(
-                  tab: tabs[0],
-                  isSelected: selectedIndex == 0,
-                  onTap: () => onSelectTab(0),
+        minimum: const EdgeInsets.fromLTRB(8, 2, 8, 5),
+        child: Material(
+          color: Colors.white,
+          elevation: 3,
+          shadowColor: UniYouthTheme.ink.withValues(alpha: .12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: const BorderSide(color: UniYouthTheme.line),
+          ),
+          child: SizedBox(
+            height: 41 + MediaQuery.textScalerOf(context).scale(13) * 2,
+            child: Row(
+              children: [
+                tab(0),
+                tab(1),
+                SizedBox(
+                  width: 54,
+                  child: IconButton.filled(
+                    tooltip: 'Quét mã điểm danh',
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      onScanTap();
+                    },
+                    icon: const Icon(Icons.qr_code_scanner_rounded),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _BottomNavigationTabButton(
-                  tab: tabs[1],
-                  isSelected: selectedIndex == 1,
-                  onTap: () => onSelectTab(1),
-                ),
-              ),
-              const Expanded(child: SizedBox()),
-              Expanded(
-                child: _BottomNavigationTabButton(
-                  tab: tabs[2],
-                  isSelected: selectedIndex == 2,
-                  onTap: () => onSelectTab(2),
-                ),
-              ),
-              Expanded(
-                child: _BottomNavigationTabButton(
-                  tab: tabs[3],
-                  isSelected: selectedIndex == 3,
-                  onTap: () => onSelectTab(3),
-                ),
-              ),
-            ],
+                tab(2),
+                tab(3),
+              ],
+            ),
           ),
         ),
       ),
@@ -98,50 +98,68 @@ class _BottomNavigationTabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textStyle = Theme.of(context).textTheme.labelSmall;
-    final Widget iconWidget;
-    if (isSelected) {
-      iconWidget = Container(
-        key: ValueKey('active_${tab.label}'),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        decoration: BoxDecoration(
-          color: _kBlueLight,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Icon(tab.activeIcon, color: _kBlue, size: 22),
-      );
-    } else {
-      iconWidget = Icon(
-        tab.inactiveIcon,
-        key: ValueKey('inactive_${tab.label}'),
-        color: _kTextMid,
-        size: 22,
-      );
-    }
-
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: iconWidget,
-            ),
-            const SizedBox(height: 3),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
-              style: (textStyle ?? const TextStyle()).copyWith(
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                color: isSelected ? _kBlue : _kTextMid,
+    final duration = UniYouthMotion.respect(context, UniYouthMotion.component);
+    return Semantics(
+      selected: isSelected,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: duration,
+                curve: UniYouthMotion.enterCurve,
+                padding: EdgeInsets.symmetric(
+                  horizontal: isSelected ? 11 : 5,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? UniYouthTheme.lilacSurface
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: AnimatedSwitcher(
+                  duration: duration,
+                  transitionBuilder: (child, animation) =>
+                      ScaleTransition(scale: animation, child: child),
+                  child: Icon(
+                    isSelected ? tab.activeIcon : tab.inactiveIcon,
+                    key: ValueKey(
+                      isSelected
+                          ? 'active_${tab.label}'
+                          : 'inactive_${tab.label}',
+                    ),
+                    color: isSelected
+                        ? UniYouthTheme.violet
+                        : UniYouthTheme.muted,
+                    size: 20,
+                  ),
+                ),
               ),
-              child: Text(tab.label),
-            ),
-          ],
+              const SizedBox(height: 3),
+              AnimatedDefaultTextStyle(
+                duration: duration,
+                style: (textStyle ?? const TextStyle()).copyWith(
+                  fontSize: 10,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                  color: isSelected
+                      ? UniYouthTheme.primary
+                      : UniYouthTheme.muted,
+                ),
+                child: Text(
+                  tab.label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

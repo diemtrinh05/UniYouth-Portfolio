@@ -29,7 +29,7 @@
             Các trường bắt buộc đều có dấu <span class="event-required-dot">*</span>.
         </div>
 
-        <form asp-action="Create" method="post">
+        <form asp-action="Create" method="post" data-workspace-submit>
             @Html.AntiForgeryToken()
 
             <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-3" role="alert">
@@ -37,7 +37,9 @@
                 <div class="small">Kiểm tra lại từng nhóm thông tin bên dưới, đặc biệt là thời gian, địa điểm và chính sách check-in.</div>
             </div>
 
-            <section class="event-section-card">
+            <div class="operations-editor">
+                <div class="operations-editor-fields">
+            <section class="event-section-card" id="editor-identity" tabindex="-1">
                 <div class="event-section-header">
                     <div class="event-section-kicker"><i class="bi bi-card-text"></i>Nhóm 1</div>
                     <h2 class="h5 event-section-title">Thông tin cơ bản</h2>
@@ -97,7 +99,7 @@
                 </div>
             </section>
 
-            <section class="event-section-card">
+            <section class="event-section-card" id="editor-timing" tabindex="-1">
                 <div class="event-section-header">
                     <div class="event-section-kicker"><i class="bi bi-clock-history"></i>Nhóm 2</div>
                     <h2 class="h5 event-section-title">Thời gian & đăng ký</h2>
@@ -134,7 +136,7 @@
                 </div>
             </section>
 
-            <section class="event-section-card">
+            <section class="event-section-card" id="editor-location" tabindex="-1">
                 <div class="event-section-header">
                     <div class="event-section-kicker"><i class="bi bi-geo-alt"></i>Nhóm 3</div>
                     <h2 class="h5 event-section-title">Địa điểm & GPS check-in</h2>
@@ -227,7 +229,7 @@
                 </div>
             </section>
 
-            <section class="event-section-card">
+            <section class="event-section-card" id="editor-verification" tabindex="-1">
                 <div class="event-section-header">
                     <div class="event-section-kicker"><i class="bi bi-shield-check"></i>Nhóm 4</div>
                     <h2 class="h5 event-section-title">Check-in policy & rule liên quan</h2>
@@ -254,13 +256,23 @@
                 </div>
             </section>
 
-            <div class="d-flex justify-content-end gap-2 mt-4">
+                </div>
+                <aside class="operations-editor-aside">
+                    <nav class="operations-form-index" aria-label="Các phần biểu mẫu">
+                        <a href="#editor-identity">Thông tin sự kiện</a>
+                        <a href="#editor-timing">Lịch và đăng ký</a>
+                        <a href="#editor-location">Vị trí điểm danh</a>
+                        <a href="#editor-verification">Quy tắc xác minh</a>
+                    </nav>
+            <div class="workspace-form-actions">
                 <a asp-action="Index" class="btn btn-outline-secondary" aria-label="Hủy tạo sự kiện và quay lại danh sách">
                     <i class="bi bi-x-circle me-1"></i>Hủy bỏ
                 </a>
                 <button type="submit" class="btn btn-primary" aria-label="Tạo sự kiện mới">
                     <i class="bi bi-check-circle me-1"></i>Tạo sự kiện
                 </button>
+            </div>
+                </aside>
             </div>
         </form>
     </div>

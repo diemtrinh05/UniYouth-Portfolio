@@ -4,13 +4,13 @@
     ViewData["Title"] = $"Hỗ trợ #{Model.Conversation.ConversationId}";
     var conversation = Model.Conversation;
     var messages = Model.Messages;
-    var apiBaseUrl = (Configuration["ApiSettings:BaseUrl"] ?? string.Empty).TrimEnd('/');
+    var apiBaseUrl = (Configuration["ApiSettings:PublicBaseUrl"] ?? Configuration["ApiSettings:BaseUrl"] ?? string.Empty).TrimEnd('/');
     var supportChatHubUrl = Configuration["SupportChat:HubUrl"] ?? (string.IsNullOrWhiteSpace(apiBaseUrl) ? string.Empty : $"{apiBaseUrl}/hubs/support-chat");
 }
 
 <partial name="_Alerts" />
 
-<div class="d-flex justify-content-between align-items-start mb-4">
+<div class="d-flex flex-wrap gap-3 justify-content-between align-items-start mb-4">
     <div>
         <a class="btn btn-sm btn-outline-secondary mb-3" asp-action="Index">
             <i class="bi bi-arrow-left me-1"></i>Quay lại danh sách
@@ -22,7 +22,7 @@
             Sinh viên: <strong>@conversation.StudentFullName</strong> (@conversation.StudentCode)
         </div>
     </div>
-    <div class="text-end">
+    <div class="text-sm-end">
         <div class="mb-2">
             <span class="badge @(conversation.Status == 3 ? "bg-secondary" : conversation.Status == 2 ? "bg-info text-dark" : "bg-success")">
                 @conversation.StatusName
@@ -34,6 +34,12 @@
         <div class="small text-muted">Cập nhật: @conversation.UpdatedDate.ToString("dd/MM/yyyy HH:mm")</div>
     </div>
 </div>
+
+<nav class="uy-task-nav" aria-label="Xử lý yêu cầu hỗ trợ">
+    <a href="#conversation-messages"><i class="bi bi-chat-dots" aria-hidden="true"></i>Trao đổi</a>
+    <a href="#conversation-details"><i class="bi bi-person-badge" aria-hidden="true"></i>Thông tin yêu cầu</a>
+    <a href="#conversation-status"><i class="bi bi-check-circle" aria-hidden="true"></i>Cập nhật trạng thái</a>
+</nav>
 
 <div id="supportChatRealtimeBanner"
      class="alert alert-info d-none align-items-center justify-content-between"
@@ -49,17 +55,32 @@
     <button type="button" class="btn btn-sm btn-primary" data-support-chat-reload aria-label="Tải lại cuộc trò chuyện hỗ trợ">Tải lại</button>
 </div>
 
-<div class="row g-4">
+<div class="row g-4 uy-conversation-grid operations-conversation">
     <div class="col-lg-8">
-        <div class="card support-chat-card">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <div id="conversation-messages" tabindex="-1" class="uy-task-section card support-chat-card">
+            <div class="card-header bg-white d-flex flex-wrap gap-2 justify-content-between align-items-center">
                 <strong><i class="bi bi-chat-dots me-2"></i>Nội dung trao đổi</strong>
-                <span class="small text-muted">@messages.Count tin nhắn trên trang</span>
+                <span class="small text-muted">@messages.Count trên @Model.MessagesPage.TotalCount tin nhắn</span>
             </div>
+            @if (Model.MessagesPage.TotalPages > 1)
+            {
+                <nav class="d-flex flex-wrap justify-content-between gap-2 border-bottom p-2" aria-label="Các trang tin nhắn">
+                    @if (Model.MessagesPage.PageNumber < Model.MessagesPage.TotalPages)
+                    {
+                        <a class="btn btn-sm btn-outline-secondary" asp-action="Detail" asp-route-id="@conversation.ConversationId"
+                           asp-route-pageNumber="@(Model.MessagesPage.PageNumber + 1)" asp-route-pageSize="@Model.MessagesPage.PageSize">Tin cũ hơn</a>
+                    }
+                    @if (Model.MessagesPage.PageNumber > 1)
+                    {
+                        <a class="btn btn-sm btn-outline-secondary ms-auto" asp-action="Detail" asp-route-id="@conversation.ConversationId"
+                           asp-route-pageNumber="@(Model.MessagesPage.PageNumber - 1)" asp-route-pageSize="@Model.MessagesPage.PageSize">Tin mới hơn</a>
+                    }
+                </nav>
+            }
             <div class="card-body support-chat-messages">
                 @if (messages.Any())
                 {
-                    @foreach (var message in messages)
+                    @foreach (var message in messages.AsEnumerable().Reverse())
                     {
                         var isMine = message.IsMine;
                         var displayContent = message.Content?.Trim() ?? string.Empty;
@@ -73,11 +94,10 @@
                                 @if (!string.IsNullOrWhiteSpace(message.AttachmentUrl))
                                 {
                                     <a class="support-chat-attachment d-inline-flex align-items-center gap-1 mt-2"
-                                       href="@Html.ResolveApiAssetUrl(message.AttachmentUrl)"
-                                       target="_blank"
-                                       rel="noopener">
+                                       asp-action="DownloadAttachment" asp-route-id="@conversation.ConversationId"
+                                       asp-route-messageId="@message.MessageId">
                                         <i class="bi bi-paperclip"></i>
-                                        Xem file minh chứng
+                                        Tải minh chứng
                                     </a>
                                 }
                                 <div class="small text-muted mt-2">@message.CreatedDate.ToString("dd/MM/yyyy HH:mm")</div>
@@ -89,7 +109,7 @@
                 {
                     <div class="text-center py-5 text-muted">
                         <i class="bi bi-chat-square display-6"></i>
-                        <div class="mt-2">Chưa có tin nhắn nào trong cuộc trò chuyện này.</div>
+                        <p class="mt-2 mb-0">Chưa có tin nhắn trên trang này.</p>
                     </div>
                 }
             </div>
@@ -135,7 +155,7 @@
 
     <div class="col-lg-4">
         <div class="card mb-4">
-            <div class="card-header bg-white">
+            <div id="conversation-details" tabindex="-1" class="uy-task-section card-header bg-white">
                 <strong><i class="bi bi-info-circle me-2"></i>Thông tin xử lý</strong>
             </div>
             <div class="card-body">
@@ -156,7 +176,7 @@
         </div>
 
         <div class="card mb-4">
-            <div class="card-header bg-white">
+            <div id="conversation-status" tabindex="-1" class="uy-task-section card-header bg-white">
                 <strong><i class="bi bi-arrow-repeat me-2"></i>Cập nhật trạng thái</strong>
             </div>
             <div class="card-body">

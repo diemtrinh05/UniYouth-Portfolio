@@ -700,7 +700,7 @@ body[data-theme="dark"] {
    ============================================ */
 
 /* Tablet và nhỏ hơn */
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
     .sidebar {
         display: none;
         margin-left: 0;
@@ -740,7 +740,7 @@ body[data-theme="dark"] {
 }
 
 /* Desktop */
-@media (min-width: 769px) {
+@media (min-width: 768px) {
     /* Ẩn nút toggle mobile trên desktop */
     #sidebarToggleTop {
         display: none !important;
@@ -1349,7 +1349,7 @@ body[data-theme="dark"] {
     margin-bottom: 0;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
     .uy-page-header {
         flex-direction: column;
         align-items: stretch;
@@ -1728,7 +1728,7 @@ body[data-theme="dark"] {
     min-width: 10rem;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
     .profile-avatar-card,
     .profile-info-card,
     .profile-form-card {

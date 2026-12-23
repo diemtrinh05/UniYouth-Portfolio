@@ -1,0 +1,63 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var current = (controller, action) switch
+    {
+        ("Reports", "BiometricTelemetry") => "Biometric",
+        ("Attendance" or "QrCodes" or "Registration" or "EventImages" or "EventPoints", _) => "Events",
+        _ => controller
+    };
+    var groups = new[]
+    {
+        (Label: "Không gian làm việc", Items: new[]
+        {
+            ("Home", "Index", "Home", "house-door", "Tổng quan")
+        }),
+        (Label: "Hoạt động", Items: new[]
+        {
+            ("Events", "Index", "Events", "calendar-check", "Sự kiện"),
+            ("EventTypes", "Index", "EventTypes", "tags", "Loại sự kiện"),
+            ("LocationPresets", "Index", "LocationPresets", "geo-alt", "Vị trí định sẵn"),
+            ("Reports", "Index", "Reports", "bar-chart", "Báo cáo thống kê")
+        }),
+        (Label: "Liên lạc", Items: new[]
+        {
+            ("Notifications", "Index", "Notifications", "bell", "Thông báo"),
+            ("SupportChat", "Index", "SupportChat", "chat-dots", "Hỗ trợ sinh viên")
+        }),
+        (Label: "Quản trị", Items: ViewBag.IsAdmin == true ? new[]
+        {
+            ("Users", "Index", "Users", "people", "Người dùng"),
+            ("Reports", "BiometricTelemetry", "Biometric", "activity", "Theo dõi xác minh")
+        } : Array.Empty<(string, string, string, string, string)>())
+    };
+}
+
+<nav class="operations-nav light-nav" aria-label="Điều hướng chính">
+    @foreach (var group in groups.Where(group => group.Items.Length > 0))
+    {
+        if (group.Items.Length == 1)
+        {
+            var (targetController, targetAction, key, icon, label) = group.Items[0];
+            <a asp-controller="@targetController" asp-action="@targetAction" aria-current="@(current == key ? "page" : null)">
+                <i class="bi bi-@icon" aria-hidden="true"></i> @label
+            </a>
+        }
+        else
+        {
+            <div class="dropdown light-nav-group">
+                <span class="light-nav-label">@group.Label</span>
+                <button type="button" class="dropdown-toggle light-nav-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                        data-current-group="@(group.Items.Any(item => item.Item3 == current) ? "true" : "false")">@group.Label</button>
+                <ul class="dropdown-menu light-nav-items">
+                    @foreach (var (targetController, targetAction, key, icon, label) in group.Items)
+                    {
+                        var isCurrent = current == key;
+                        <li><a class="dropdown-item @(isCurrent ? "active" : "")" asp-controller="@targetController" asp-action="@targetAction"
+                               aria-current="@(isCurrent ? "page" : null)"><i class="bi bi-@icon me-2" aria-hidden="true"></i>@label</a></li>
+                    }
+                </ul>
+            </div>
+        }
+    }
+</nav>

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../features/attendance/attendance_methods_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/location/location_service.dart';
@@ -509,6 +511,11 @@ class AppRouter {
         return _buildEventDetailRoute(settings);
       case AppRoutes.attendanceQrScan:
         return _buildAttendanceQrScanRoute(settings);
+      case AppRoutes.attendanceMethods:
+        return _buildProtectedRoute(
+          settings: settings,
+          protectedPageBuilder: (_) => const AttendanceMethodsPage(),
+        );
       case AppRoutes.attendanceHistory:
         return _buildAttendanceHistoryRoute(settings);
       case AppRoutes.pointsSummary:

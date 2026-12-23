@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../datasources/remote/support_chat_remote_datasource.dart';
 import '../../models/support_chat/support_conversation_model.dart';
 import '../../models/support_chat/support_message_model.dart';
@@ -40,13 +42,23 @@ class SupportChatRepository {
     required int conversationId,
     required int pageNumber,
     required int pageSize,
+    int? beforeMessageId,
   }) {
     return _remoteDataSource.getMessages(
       conversationId: conversationId,
       pageNumber: pageNumber,
       pageSize: pageSize,
+      beforeMessageId: beforeMessageId,
     );
   }
+
+  Future<({Uint8List bytes, String fileName})> downloadAttachment({
+    required int conversationId,
+    required int messageId,
+  }) => _remoteDataSource.downloadAttachment(
+    conversationId: conversationId,
+    messageId: messageId,
+  );
 
   Future<SupportMessageModel> sendMessage({
     required int conversationId,

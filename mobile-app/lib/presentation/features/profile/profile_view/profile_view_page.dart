@@ -1,8 +1,13 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../../../shared/loading_rows.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+
+import '../../../shared/uniyouth_theme.dart';
 
 import '../../../../../domain/usecases/profile/delete_avatar_usecase.dart';
 import '../../../../../domain/usecases/profile/enroll_face_profile_usecase.dart';
@@ -18,17 +23,16 @@ import 'state/profile_view_notifier.dart';
 import 'state/profile_view_provider.dart';
 import 'state/profile_view_state.dart';
 
-const _kBlue = Color(0xFF1565C0);
-const _kBlueDark = Color(0xFF0D47A1);
-const _kBlueMid = Color(0xFF1976D2);
-const _kCyan = Color(0xFF00BCD4);
-const _kBg = Color(0xFFF0F7FF);
-const _kTextDark = Color(0xFF0D1B2A);
+const _kBlue = UniYouthTheme.primary;
+const _kCyan = UniYouthTheme.teal;
+const _kBg = UniYouthTheme.canvas;
+const _kTextDark = UniYouthTheme.ink;
 
 class ProfileViewPage extends ConsumerStatefulWidget {
   const ProfileViewPage({
     super.key,
     required this.getMyProfileUseCase,
+    this.onLogout,
     required this.uploadAvatarUseCase,
     required this.deleteAvatarUseCase,
     required this.enrollFaceProfileUseCase,
@@ -38,6 +42,7 @@ class ProfileViewPage extends ConsumerStatefulWidget {
   });
 
   final GetMyProfileUseCase getMyProfileUseCase;
+  final Future<void> Function()? onLogout;
   final UploadAvatarUseCase uploadAvatarUseCase;
   final DeleteAvatarUseCase deleteAvatarUseCase;
   final EnrollFaceProfileUseCase enrollFaceProfileUseCase;
@@ -63,7 +68,8 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
       uploadAvatarUseCase: widget.uploadAvatarUseCase,
       deleteAvatarUseCase: widget.deleteAvatarUseCase,
       enrollFaceProfileUseCase: widget.enrollFaceProfileUseCase,
-      requestFaceProfileReauthOtpUseCase: widget.requestFaceProfileReauthOtpUseCase,
+      requestFaceProfileReauthOtpUseCase:
+          widget.requestFaceProfileReauthOtpUseCase,
       avatarPickerService: widget.avatarPickerService,
       faceCaptureService: widget.faceCaptureService,
     );
@@ -77,6 +83,27 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
       }
       unawaited(_loadProfile());
     });
+  }
+
+  Future<void> _confirmLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Đăng xuất?'),
+        content: const Text('Bạn sẽ cần đăng nhập lại để tiếp tục.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Ở lại'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Đăng xuất'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && confirmed == true) await widget.onLogout?.call();
   }
 
   Future<void> _loadProfile() =>
@@ -157,7 +184,9 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
           contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
           actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -197,9 +226,7 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
                 onSubmitted: (_) {
                   final otpCode = otpController.text.trim();
                   if (otpCode.isEmpty) {
-                    setDialogState(
-                      () => errorText = 'Vui lòng nhập mã OTP.',
-                    );
+                    setDialogState(() => errorText = 'Vui lòng nhập mã OTP.');
                     return;
                   }
                   if (otpCode.length != 6) {
@@ -222,9 +249,7 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
               onPressed: () {
                 final otpCode = otpController.text.trim();
                 if (otpCode.isEmpty) {
-                  setDialogState(
-                    () => errorText = 'Vui lòng nhập mã OTP.',
-                  );
+                  setDialogState(() => errorText = 'Vui lòng nhập mã OTP.');
                   return;
                 }
                 if (otpCode.length != 6) {
@@ -304,7 +329,7 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
 
   Widget _buildBody(ProfileViewState state) {
     if (state.isLoading) {
-      return const Center(child: CircularProgressIndicator(color: _kBlue));
+      return const LoadingRows();
     }
 
     if (state.errorMessage != null) {
@@ -344,18 +369,9 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [_kBlueDark, _kBlueMid, Color(0xFF0288D1)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+                colors: [UniYouthTheme.lilacSurface, UniYouthTheme.skySurface],
               ),
               borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: _kBlue.withValues(alpha: 0.4),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
             ),
             child: Row(
               children: [
@@ -385,29 +401,23 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
                     Positioned(
                       right: 0,
                       bottom: 0,
-                      child: GestureDetector(
-                        onTap: state.isUploadingAvatar ? null : _uploadAvatar,
-                        child: Container(
-                          width: 26,
-                          height: 26,
-                          decoration: const BoxDecoration(
-                            color: _kCyan,
-                            shape: BoxShape.circle,
-                          ),
-                          child: state.isUploadingAvatar
-                              ? const Padding(
-                                  padding: EdgeInsets.all(5),
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.camera_alt_rounded,
-                                  color: Colors.white,
-                                  size: 14,
-                                ),
+                      child: IconButton.filled(
+                        tooltip: 'Đổi ảnh đại diện',
+                        onPressed: state.isUploadingAvatar
+                            ? null
+                            : _uploadAvatar,
+                        style: IconButton.styleFrom(
+                          backgroundColor: _kCyan,
+                          foregroundColor: Colors.white,
                         ),
+                        icon: state.isUploadingAvatar
+                            ? const SizedBox.square(
+                                dimension: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.camera_alt_outlined, size: 19),
                       ),
                     ),
                   ],
@@ -420,7 +430,7 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
                       Text(
                         _safeText(profile.fullName),
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: UniYouthTheme.ink,
                           fontWeight: FontWeight.w900,
                           fontSize: 17,
                         ),
@@ -431,7 +441,7 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
                       Text(
                         'Mã: ${_safeText(profile.code)}',
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.8),
+                          color: UniYouthTheme.muted,
                           fontSize: 12,
                         ),
                       ),
@@ -443,13 +453,13 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
+                            color: Colors.white,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
                             profile.role!,
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: UniYouthTheme.violet,
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                             ),
@@ -465,39 +475,56 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
           const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: _ActionButton(
-                    icon: Icons.edit_rounded,
-                    label: 'Chỉnh sửa',
-                    color: _kBlue,
-                    onTap: () => _openEditProfile(profile),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 7, 14, 4),
+                  child: Text(
+                    'Tài khoản và bảo mật',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _ActionButton(
-                    icon: Icons.lock_rounded,
-                    label: 'Đổi mật khẩu',
-                    color: const Color(0xFF00695C),
-                    onTap: () => Navigator.of(
-                      context,
-                    ).pushNamed(AppRoutes.profileChangePassword),
-                  ),
+                ListTile(
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Chỉnh sửa hồ sơ'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openEditProfile(profile),
                 ),
-                if (hasAvatar) ...[
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _ActionButton(
-                      icon: Icons.delete_outline_rounded,
-                      label: 'Xóa ảnh',
-                      color: const Color(0xFFC62828),
-                      onTap: state.isDeletingAvatar ? null : _deleteAvatar,
-                      isLoading: state.isDeletingAvatar,
-                    ),
+                ListTile(
+                  leading: const Icon(Icons.lock_outline),
+                  title: const Text('Đổi mật khẩu'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).pushNamed(AppRoutes.profileChangePassword),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.notifications_none_rounded),
+                  title: const Text('Cài đặt thông báo'),
+                  subtitle: const Text('Mở quyền của UniYouth trên thiết bị'),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                  onTap: openAppSettings,
+                ),
+                if (widget.onLogout != null)
+                  ListTile(
+                    leading: const Icon(Icons.logout_rounded),
+                    title: const Text('Đăng xuất'),
+                    onTap: _confirmLogout,
                   ),
-                ],
+                if (hasAvatar)
+                  ListTile(
+                    leading: const Icon(Icons.delete_outline),
+                    title: const Text('Xóa ảnh đại diện'),
+                    enabled: !state.isDeletingAvatar,
+                    trailing: state.isDeletingAvatar
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : null,
+                    onTap: state.isDeletingAvatar ? null : _deleteAvatar,
+                  ),
               ],
             ),
           ),
@@ -510,7 +537,7 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF1565C0).withValues(alpha: 0.06),
+                  color: UniYouthTheme.primary.withValues(alpha: 0.06),
                   blurRadius: 14,
                   offset: const Offset(0, 4),
                 ),
@@ -525,7 +552,7 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
                       width: 28,
                       height: 28,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE3F2FD),
+                        color: UniYouthTheme.primaryLight,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Icon(
@@ -584,7 +611,7 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
                             label: 'Chất lượng hồ sơ khuôn mặt',
                             value: profile.faceProfileQualityScore == null
                                 ? 'Không có'
-                                : '%',
+                                : '${(profile.faceProfileQualityScore! * 100).round()}%',
                           ),
                         ],
                       ),
@@ -696,7 +723,7 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
                 end: Alignment.bottomRight,
               )
             : const LinearGradient(
-                colors: [Color(0xFFE3F2FD), Color(0xFFBBDEFB)],
+                colors: [UniYouthTheme.primaryLight, Color(0xFFBBDEFB)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -706,7 +733,7 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
         hasFaceProfile
             ? Icons.verified_user_rounded
             : Icons.face_retouching_natural_rounded,
-        color: hasFaceProfile ? const Color(0xFF2E7D32) : _kBlue,
+        color: hasFaceProfile ? UniYouthTheme.success : _kBlue,
         size: 30,
       ),
     );
@@ -727,7 +754,7 @@ class _ProfileViewPageState extends ConsumerState<ProfileViewPage> {
             text: TextSpan(
               style: const TextStyle(
                 fontSize: 12,
-                color: Color(0xFF546E7A),
+                color: UniYouthTheme.muted,
                 height: 1.4,
               ),
               children: [
@@ -776,61 +803,6 @@ class _FaceStatusChip extends StatelessWidget {
   }
 }
 
-class _ActionButton extends StatelessWidget {
-  const _ActionButton({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-    this.isLoading = false,
-  });
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback? onTap;
-  final bool isLoading;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withValues(alpha: 0.2)),
-        ),
-        child: isLoading
-            ? Center(
-                child: SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: color,
-                  ),
-                ),
-              )
-            : Column(
-                children: [
-                  Icon(icon, color: color, size: 20),
-                  const SizedBox(height: 4),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: color,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-}
-
 class _InfoSection extends StatelessWidget {
   const _InfoSection({
     required this.title,
@@ -850,7 +822,7 @@ class _InfoSection extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1565C0).withValues(alpha: 0.06),
+            color: UniYouthTheme.primary.withValues(alpha: 0.06),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -867,10 +839,10 @@ class _InfoSection extends StatelessWidget {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE3F2FD),
+                    color: UniYouthTheme.primaryLight,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(icon, color: const Color(0xFF1565C0), size: 16),
+                  child: Icon(icon, color: UniYouthTheme.primary, size: 16),
                 ),
                 const SizedBox(width: 10),
                 Text(
@@ -878,13 +850,13 @@ class _InfoSection extends StatelessWidget {
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
-                    color: Color(0xFF0D1B2A),
+                    color: UniYouthTheme.ink,
                   ),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1, color: Color(0xFFE3F2FD)),
+          const Divider(height: 1, color: UniYouthTheme.primaryLight),
           ...rows.map((row) => _buildRow(row)),
         ],
       ),
@@ -903,7 +875,7 @@ class _InfoSection extends StatelessWidget {
               row.label,
               style: const TextStyle(
                 fontSize: 12,
-                color: Color(0xFF546E7A),
+                color: UniYouthTheme.muted,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -913,7 +885,7 @@ class _InfoSection extends StatelessWidget {
               row.value,
               style: const TextStyle(
                 fontSize: 13,
-                color: Color(0xFF0D1B2A),
+                color: UniYouthTheme.ink,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -929,5 +901,3 @@ class _InfoRow {
   final String label;
   final String value;
 }
-
-

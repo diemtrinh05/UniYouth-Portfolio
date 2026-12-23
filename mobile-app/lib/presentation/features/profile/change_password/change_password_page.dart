@@ -1,21 +1,21 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+
+import '../../../shared/uniyouth_theme.dart';
 
 import '../../../../../domain/usecases/profile/change_password_usecase.dart';
 import 'state/change_password_notifier.dart';
 import 'state/change_password_provider.dart';
 import 'state/change_password_state.dart';
 
-const _kBlue = Color(0xFF1565C0);
-const _kBlueDark = Color(0xFF0D47A1);
-const _kBlueMid = Color(0xFF1976D2);
-const _kBlueLight = Color(0xFFE3F2FD);
-const _kBg = Color(0xFFF0F7FF);
-const _kTextDark = Color(0xFF0D1B2A);
-const _kTextMid = Color(0xFF546E7A);
-const _kError = Color(0xFFC62828);
-const _kSuccess = Color(0xFF2E7D32);
+const _kBlue = UniYouthTheme.primary;
+const _kBlueLight = UniYouthTheme.primaryLight;
+const _kBg = UniYouthTheme.canvas;
+const _kTextDark = UniYouthTheme.ink;
+const _kTextMid = UniYouthTheme.muted;
+const _kError = UniYouthTheme.danger;
+const _kSuccess = UniYouthTheme.success;
 
 class ChangePasswordPage extends ConsumerStatefulWidget {
   const ChangePasswordPage({super.key, required this.changePasswordUseCase});
@@ -134,7 +134,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage>
   Color _strengthColor(int strength) {
     switch (strength) {
       case 1:
-        return const Color(0xFFC62828);
+        return UniYouthTheme.danger;
       case 2:
         return const Color(0xFFE65100);
       case 3:
@@ -191,94 +191,22 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage>
 
     return Scaffold(
       backgroundColor: _kBg,
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: FilledButton.icon(
+          onPressed: state.isSubmitting ? null : _submit,
+          icon: state.isSubmitting
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.lock_rounded),
+          label: const Text('Đổi mật khẩu'),
+        ),
+      ),
       body: CustomScrollView(
         slivers: [
-          SliverAppBar(
-            expandedHeight: 160,
-            pinned: true,
-            backgroundColor: Colors.white,
-            foregroundColor: _kTextDark,
-            elevation: 0,
-            title: const Text(
-              'Đổi mật khẩu',
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 18,
-                color: _kTextDark,
-              ),
-            ),
-            flexibleSpace: LayoutBuilder(
-              builder: (context, constraints) {
-                const expandedHeight = 160.0;
-                final topPadding = MediaQuery.of(context).padding.top;
-                final collapsedHeight = topPadding + kToolbarHeight;
-                final t =
-                    ((constraints.maxHeight - collapsedHeight) /
-                            (expandedHeight - collapsedHeight))
-                        .clamp(0.0, 1.0);
-
-                return FlexibleSpaceBar(
-                  collapseMode: CollapseMode.pin,
-                  background: Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [_kBlueDark, _kBlueMid],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                    ),
-                    child: SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                        child: Align(
-                          alignment: Alignment.bottomLeft,
-                          child: Opacity(
-                            opacity: t,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 48,
-                                  height: 48,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    Icons.lock_rounded,
-                                    color: Colors.white,
-                                    size: 26,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                const Text(
-                                  'Đổi mật khẩu',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Bảo mật tài khoản của bạn',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.75),
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
+          const SliverAppBar(pinned: true, title: Text('Đổi mật khẩu')),
           SliverToBoxAdapter(
             child: Form(
               key: _formKey,
@@ -373,6 +301,11 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage>
                       ),
                     ),
 
+                    Text(
+                      'Thông tin xác thực',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
                     _FormCard(
                       children: [
                         _PasswordField(
@@ -396,7 +329,16 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage>
                                 );
                           },
                         ),
-                        const _FieldDivider(),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Mật khẩu thay thế',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    _FormCard(
+                      children: [
                         _PasswordField(
                           controller: _newPasswordController,
                           label: 'Mật khẩu mới',
@@ -482,67 +424,6 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage>
                         ),
                       ),
                     ],
-
-                    const SizedBox(height: 24),
-
-                    GestureDetector(
-                      onTap: state.isSubmitting ? null : _submit,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        decoration: BoxDecoration(
-                          gradient: state.isSubmitting
-                              ? null
-                              : const LinearGradient(
-                                  colors: [_kBlueDark, _kBlueMid],
-                                  begin: Alignment.centerLeft,
-                                  end: Alignment.centerRight,
-                                ),
-                          color: state.isSubmitting ? _kBlueLight : null,
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: state.isSubmitting
-                              ? null
-                              : [
-                                  BoxShadow(
-                                    color: _kBlue.withValues(alpha: 0.35),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 6),
-                                  ),
-                                ],
-                        ),
-                        child: Center(
-                          child: state.isSubmitting
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: _kBlue,
-                                  ),
-                                )
-                              : const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.lock_rounded,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'Đổi mật khẩu',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -566,7 +447,7 @@ class _FormCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1565C0).withValues(alpha: 0.06),
+            color: UniYouthTheme.primary.withValues(alpha: 0.06),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),

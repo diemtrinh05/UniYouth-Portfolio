@@ -1,8 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../../shared/loading_rows.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+
+import '../../../shared/uniyouth_theme.dart';
 
 import '../../../../../domain/usecases/points/get_my_points_usecase.dart';
 import '../../../app/router/app_routes.dart';
@@ -11,15 +16,14 @@ import '../../../shared/error_widgets/app_error_view.dart';
 import 'state/points_summary_notifier.dart';
 import 'state/points_summary_provider.dart';
 import 'state/points_summary_state.dart';
+import 'points_analytics_page.dart';
 
-const _kBlue = Color(0xFF1565C0);
-const _kBlueDark = Color(0xFF0D47A1);
-const _kBlueMid = Color(0xFF1976D2);
+const _kBlue = UniYouthTheme.primary;
 const _kBlueSky = Color(0xFF42A5F5);
-const _kBlueLight = Color(0xFFE3F2FD);
-const _kBg = Color(0xFFF0F7FF);
-const _kTextDark = Color(0xFF0D1B2A);
-const _kTextMid = Color(0xFF546E7A);
+const _kBlueLight = UniYouthTheme.primaryLight;
+const _kBg = UniYouthTheme.canvas;
+const _kTextDark = UniYouthTheme.ink;
+const _kTextMid = UniYouthTheme.muted;
 
 class PointsSummaryPage extends ConsumerStatefulWidget {
   const PointsSummaryPage({super.key, required this.getMyPointsUseCase});
@@ -40,7 +44,6 @@ class _PointsSummaryPageState extends ConsumerState<PointsSummaryPage>
   _pointsSummaryStateProvider;
 
   late final AnimationController _animCtrl;
-  late final Animation<double> _scaleAnim;
   late final Animation<double> _fadeAnim;
 
   @override
@@ -50,10 +53,7 @@ class _PointsSummaryPageState extends ConsumerState<PointsSummaryPage>
       vsync: this,
       duration: const Duration(milliseconds: 700),
     );
-    _scaleAnim = Tween<double>(
-      begin: 0.7,
-      end: 1.0,
-    ).animate(CurvedAnimation(parent: _animCtrl, curve: Curves.easeOutBack));
+
     _fadeAnim = Tween<double>(
       begin: 0,
       end: 1,
@@ -128,6 +128,17 @@ class _PointsSummaryPageState extends ConsumerState<PointsSummaryPage>
           'Điểm của tôi',
           style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Thống kê theo năm',
+            icon: const Icon(Icons.bar_chart_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const PointsAnalyticsPage(),
+              ),
+            ),
+          ),
+        ],
       ),
       body: _buildBody(state),
     );
@@ -135,7 +146,7 @@ class _PointsSummaryPageState extends ConsumerState<PointsSummaryPage>
 
   Widget _buildBody(PointsSummaryState state) {
     if (state.isLoading) {
-      return const Center(child: CircularProgressIndicator(color: _kBlue));
+      return const LoadingRows();
     }
 
     if (state.errorMessage != null) {
@@ -193,110 +204,27 @@ class _PointsSummaryPageState extends ConsumerState<PointsSummaryPage>
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
-          // Hero card
-          ScaleTransition(
-            scale: _scaleAnim,
-            child: FadeTransition(
-              opacity: _fadeAnim,
-              child: Container(
-                padding: const EdgeInsets.all(28),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [_kBlueDark, _kBlueMid, Color(0xFF0288D1)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(12),
+            child: Column(
+              children: [
+                ListTile(
+                  title: Text(_safeText(summary.fullName)),
+                  subtitle: Text(_safeText(summary.code)),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  title: const Text('Tổng điểm tích lũy'),
+                  trailing: Text(
+                    summary.totalPoints.toString(),
+                    style: Theme.of(context).textTheme.headlineSmall,
                   ),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _kBlue.withValues(alpha: 0.4),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
                 ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.person_rounded,
-                            color: Colors.white,
-                            size: 28,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _safeText(summary.fullName),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 16,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Mã: ${_safeText(summary.code)}',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.75),
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      summary.totalPoints.toString(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 64,
-                        fontWeight: FontWeight.w900,
-                        height: 1,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'Tổng điểm tích lũy',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              ],
             ),
           ),
-
-          const SizedBox(height: 20),
-
+          const SizedBox(height: 16),
           // Stat cards 2-col
           FadeTransition(
             opacity: _fadeAnim,
@@ -325,46 +253,11 @@ class _PointsSummaryPageState extends ConsumerState<PointsSummaryPage>
 
           const SizedBox(height: 20),
 
-          // History button
-          FadeTransition(
-            opacity: _fadeAnim,
-            child: GestureDetector(
-              onTap: () =>
-                  Navigator.of(context).pushNamed(AppRoutes.pointsHistory),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [_kBlue, _kBlueSky],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _kBlue.withValues(alpha: 0.3),
-                      blurRadius: 14,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.history_rounded, color: Colors.white, size: 20),
-                    SizedBox(width: 8),
-                    Text(
-                      'Xem lịch sử điểm',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          OutlinedButton.icon(
+            onPressed: () =>
+                Navigator.of(context).pushNamed(AppRoutes.pointsHistory),
+            icon: const Icon(Icons.history_rounded),
+            label: const Text('Xem lịch sử điểm'),
           ),
         ],
       ),
@@ -435,6 +328,3 @@ class _StatCard extends StatelessWidget {
     );
   }
 }
-
-
-

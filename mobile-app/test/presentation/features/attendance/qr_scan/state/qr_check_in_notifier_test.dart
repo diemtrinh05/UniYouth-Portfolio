@@ -1,4 +1,6 @@
-﻿import 'package:flutter_test/flutter_test.dart';
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
 import 'package:uniyouth_app/core/device/check_in_client_device_id_service.dart';
 import 'package:uniyouth_app/core/device/check_in_device_info_service.dart';
 import 'package:uniyouth_app/core/error/app_error.dart';
@@ -14,6 +16,43 @@ import 'package:uniyouth_app/presentation/features/attendance/qr_scan/state/qr_c
 
 void main() {
   group('QrCheckInNotifier', () {
+    test(
+      'rejects a QR from another event on an event-specific route',
+      () async {
+        final notifier = _createNotifier(expectedEventId: 2);
+        addTearDown(notifier.dispose);
+
+        expect(await notifier.handleQrTokenDetected('qr-from-event-1'), isTrue);
+        expect(notifier.state.checkInErrorTitle, 'Mã QR thuộc sự kiện khác');
+        expect(notifier.state.capturedLocation, isNull);
+        await notifier.retryLocationCapture();
+        expect(notifier.state.capturedLocation, isNull);
+        expect(notifier.state.checkInResult, isNull);
+      },
+    );
+
+    test('ignores requirements that arrive after the scanner closes', () async {
+      final pending = Completer<CheckInRequirements>();
+      final notifier = _createNotifier(
+        getCheckInRequirementsUseCase: GetCheckInRequirementsUseCase(
+          repository: _FakeCheckInRequirementsRepository(
+            enableFaceVerification: false,
+            pending: pending.future,
+          ),
+        ),
+      );
+
+      final scan = notifier.handleQrTokenDetected('qr-123');
+      notifier.dispose();
+      pending.complete(
+        const CheckInRequirements(
+          eventId: 1,
+          eventName: 'Test Event',
+          enableFaceVerification: false,
+        ),
+      );
+      expect(await scan, isFalse);
+    });
     test(
       'initCameraPermission requests permission when current state is denied',
       () async {
@@ -219,34 +258,35 @@ void main() {
       },
     );
 
-
-    test('handleQrTokenDetected maps QR invalid requirement error to panel state', () async {
-      final notifier = _createNotifier(
-        getCheckInRequirementsUseCase: GetCheckInRequirementsUseCase(
-          repository: _FakeCheckInRequirementsRepository(
-            enableFaceVerification: false,
-            appError: const AppError(
-              type: AppErrorType.notFound,
-              statusCode: 404,
-              message:
-                  '[ATTENDANCE_QR_NOT_FOUND] Mã QR không tồn tại hoặc đã bị thu hồi',
+    test(
+      'handleQrTokenDetected maps QR invalid requirement error to panel state',
+      () async {
+        final notifier = _createNotifier(
+          getCheckInRequirementsUseCase: GetCheckInRequirementsUseCase(
+            repository: _FakeCheckInRequirementsRepository(
+              enableFaceVerification: false,
+              appError: const AppError(
+                type: AppErrorType.notFound,
+                statusCode: 404,
+                message: '[ATTENDANCE_QR_NOT_FOUND] Mã QR không tồn tại hoặc đã bị thu hồi',
+              ),
             ),
           ),
-        ),
-      );
-      addTearDown(notifier.dispose);
+        );
+        addTearDown(notifier.dispose);
 
-      final handled = await notifier.handleQrTokenDetected('qr-invalid');
+        final handled = await notifier.handleQrTokenDetected('qr-invalid');
 
-      expect(handled, isTrue);
-      expect(notifier.state.checkInErrorTitle, 'QR không hợp lệ');
-      expect(
-        notifier.state.checkInErrorMessage,
-        'Mã QR không tồn tại, đã bị thu hồi hoặc không còn dùng được.',
-      );
-      expect(notifier.state.feedbackMessage, isNull);
-      expect(notifier.state.capturedLocation, isNull);
-    });
+        expect(handled, isTrue);
+        expect(notifier.state.checkInErrorTitle, 'QR không hợp lệ');
+        expect(
+          notifier.state.checkInErrorMessage,
+          'Mã QR không tồn tại, đã bị thu hồi hoặc không còn dùng được.',
+        );
+        expect(notifier.state.feedbackMessage, isNull);
+        expect(notifier.state.capturedLocation, isNull);
+      },
+    );
   });
 }
 
@@ -259,6 +299,7 @@ QrCheckInNotifier _createNotifier({
   CheckInUseCase? checkInUseCase,
   GetCheckInRequirementsUseCase? getCheckInRequirementsUseCase,
   bool enableFaceVerification = false,
+  int? expectedEventId,
 }) {
   return QrCheckInNotifier(
     cameraPermissionService:
@@ -297,17 +338,16 @@ QrCheckInNotifier _createNotifier({
         checkInUseCase ??
         CheckInUseCase(
           repository: _FakeCheckInRepository(
-            onCheckIn:
-                ({
-                  required qrToken,
-                  required latitude,
-                  required longitude,
-                  required deviceInfo,
-                  required clientDeviceId,
-                  required faceImageBase64,
-                  required faceImageMimeType,
-                  required liveness,
-                }) async => _checkInResult(success: true),
+            onCheckIn: ({
+              required qrToken,
+              required latitude,
+              required longitude,
+              required deviceInfo,
+              required clientDeviceId,
+              required faceImageBase64,
+              required faceImageMimeType,
+              required liveness,
+            }) async => _checkInResult(success: true),
           ),
         ),
     getCheckInRequirementsUseCase:
@@ -318,6 +358,7 @@ QrCheckInNotifier _createNotifier({
           ),
         ),
     enableFaceVerification: enableFaceVerification,
+    expectedEventId: expectedEventId,
   );
 }
 
@@ -433,15 +474,20 @@ class _FakeCheckInRequirementsRepository
   _FakeCheckInRequirementsRepository({
     required this.enableFaceVerification,
     this.appError,
+    this.pending,
   });
 
   final bool enableFaceVerification;
   final AppError? appError;
+  final Future<CheckInRequirements>? pending;
 
   @override
   Future<CheckInRequirements> getCheckInRequirements({
     required String qrToken,
   }) async {
+    if (pending case final result?) {
+      return result;
+    }
     if (appError != null) {
       throw appError!;
     }
@@ -528,5 +574,3 @@ CapturedFaceEvidence _capturedFaceEvidence() {
     ),
   );
 }
-
-

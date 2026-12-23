@@ -10,6 +10,7 @@ namespace UniYouth.Admin.Models.ViewModels.Attendance
     public class EventAttendanceListViewModel
     {
         public int EventId { get; set; }
+        public bool IsOngoing { get; set; }
 
         [Display(Name = "Tên Sự kiện")]
         public string EventName { get; set; } = string.Empty;

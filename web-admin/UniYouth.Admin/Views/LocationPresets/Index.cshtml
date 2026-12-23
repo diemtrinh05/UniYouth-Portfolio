@@ -1,4 +1,4 @@
-﻿@model UniYouth.Admin.Models.ViewModels.LocationPresets.LocationPresetsIndexViewModel
+@model UniYouth.Admin.Models.ViewModels.LocationPresets.LocationPresetsIndexViewModel
 @{
     ViewData["Title"] = "Vị trí định sẵn";
     ViewData["PageIcon"] = "bi bi-geo-alt";
@@ -18,7 +18,14 @@
 
 <partial name="UI/_PageHeader" />
 
-<div class="card mb-4 uy-section-card">
+<nav class="uy-task-nav" aria-label="Vị trí điểm danh">
+    <a href="#location-filter"><i class="bi bi-funnel" aria-hidden="true"></i>Lọc vị trí</a>
+    <a href="#location-create"><i class="bi bi-plus-circle" aria-hidden="true"></i>Thêm vị trí</a>
+    <a href="#location-list"><i class="bi bi-geo-alt" aria-hidden="true"></i>Danh sách vị trí</a>
+</nav>
+
+<div class="uy-place-grid operations-places">
+<div id="location-filter" tabindex="-1" class="uy-task-section card mb-4 uy-section-card">
     <div class="card-header bg-light d-flex justify-content-between align-items-center uy-section-card-header">
         <strong class="uy-section-card-title"><i class="bi bi-filter me-2"></i>Bộ lọc</strong>
         <span class="small text-muted">Tổng: <strong>@(page?.TotalCount ?? 0)</strong></span>
@@ -58,7 +65,7 @@
     </div>
 </div>
 
-<div class="card mb-4 uy-section-card">
+<div id="location-create" tabindex="-1" class="uy-task-section card mb-4 uy-section-card">
     <div class="card-header bg-light uy-section-card-header">
         <strong class="uy-section-card-title"><i class="bi bi-plus-circle me-2"></i>Tạo vị trí định sẵn</strong>
     </div>
@@ -147,7 +154,7 @@
     </div>
 </div>
 
-<div class="card uy-section-card">
+<div id="location-list" tabindex="-1" class="uy-task-section card uy-section-card">
     <div class="card-header bg-light uy-section-card-header">
         <strong class="uy-section-card-title"><i class="bi bi-table me-2"></i>Danh sách vị trí định sẵn</strong>
     </div>
@@ -225,6 +232,7 @@
             <partial name="UI/_EmptyState" view-data="emptyStateViewData" />
         }
     </div>
+</div>
 </div>
 
 <div class="modal fade" id="deleteLocationPresetModal" tabindex="-1" aria-labelledby="deleteLocationPresetModalLabel" aria-hidden="true">

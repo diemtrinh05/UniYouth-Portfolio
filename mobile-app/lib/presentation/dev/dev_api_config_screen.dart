@@ -1,5 +1,7 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../shared/uniyouth_theme.dart';
 
 import '../../services/config/api_config_service.dart';
 import '../../services/network/lan_server_discovery_service.dart';
@@ -13,14 +15,14 @@ class DevApiConfigScreen extends ConsumerStatefulWidget {
 }
 
 class _DevApiConfigScreenState extends ConsumerState<DevApiConfigScreen> {
-  static const Color _kBackground = Color(0xFFF0F6FF);
+  static const Color _kBackground = UniYouthTheme.canvas;
   static const Color _kSurface = Colors.white;
-  static const Color _kTitle = Color(0xFF0F172A);
+  static const Color _kTitle = UniYouthTheme.ink;
   static const Color _kTextMuted = Color(0xFF64748B);
-  static const Color _kPrimary = Color(0xFF3B82F6);
+  static const Color _kPrimary = UniYouthTheme.primary;
   static const Color _kSecondary = Color(0xFF8B5CF6);
   static const Color _kSuccess = Color(0xFF0F9D58);
-  static const Color _kWarning = Color(0xFFE53935);
+  static const Color _kWarning = UniYouthTheme.danger;
   static const Color _kInfoBg = Color(0xFFF7FAFF);
   static final RegExp _ipv4Pattern = RegExp(
     r'^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$',
@@ -106,9 +108,9 @@ class _DevApiConfigScreenState extends ConsumerState<DevApiConfigScreen> {
       setState(() {
         _connectionMessage = 'Đã lưu. Base URL hiện tại: $baseUrl';
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Đã lưu máy chủ API: $baseUrl')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Đã lưu máy chủ API: $baseUrl')));
     } catch (error) {
       if (!mounted) {
         return;
@@ -195,9 +197,7 @@ class _DevApiConfigScreenState extends ConsumerState<DevApiConfigScreen> {
         _connectionMessage = 'Đã lưu. Base URL hiện tại: $baseUrl';
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Đã tìm thấy máy chủ: ${result.serverIp}'),
-        ),
+        SnackBar(content: Text('Đã tìm thấy máy chủ: ${result.serverIp}')),
       );
     } else {
       setState(() {
@@ -222,6 +222,14 @@ class _DevApiConfigScreenState extends ConsumerState<DevApiConfigScreen> {
 
     return Scaffold(
       backgroundColor: _kBackground,
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: _buildPrimaryButton(
+          label: 'Lưu',
+          isLoading: _isSaving,
+          onPressed: isBusy ? null : _saveServerIp,
+        ),
+      ),
       body: Stack(
         children: [
           Positioned(
@@ -291,12 +299,9 @@ class _DevApiConfigScreenState extends ConsumerState<DevApiConfigScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-                _buildHeroCard(),
-                const SizedBox(height: 18),
                 _buildSectionCard(
-                  title: 'Server IP',
-                  subtitle:
-                      'Nhập IP backend hoặc để trống để dùng localhost.',
+                  title: 'Kết nối trực tiếp',
+                  subtitle: 'Nhập IP backend hoặc để trống để dùng localhost.',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -305,6 +310,13 @@ class _DevApiConfigScreenState extends ConsumerState<DevApiConfigScreen> {
                       _buildInfoPanel(
                         label: 'Base URL',
                         value: _previewBaseUrl,
+                      ),
+                      const SizedBox(height: 16),
+                      _buildSecondaryButton(
+                        label: 'Kiểm tra API',
+                        icon: Icons.cloud_done_rounded,
+                        isLoading: _isTesting,
+                        onPressed: isBusy ? null : _testApi,
                       ),
                     ],
                   ),
@@ -343,6 +355,12 @@ class _DevApiConfigScreenState extends ConsumerState<DevApiConfigScreen> {
                             ),
                         ],
                       ),
+                      _buildSecondaryButton(
+                        label: 'Tự động tìm máy chủ',
+                        icon: Icons.wifi_tethering_rounded,
+                        isLoading: _isDiscovering,
+                        onPressed: isBusy ? null : _autoDiscoverServer,
+                      ),
                       if (_discoveryMessage != null) ...[
                         if (_localIp != null || _discoveredServerIp != null)
                           const SizedBox(height: 14),
@@ -354,26 +372,6 @@ class _DevApiConfigScreenState extends ConsumerState<DevApiConfigScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
-                _buildPrimaryButton(
-                  label: 'Lưu',
-                  isLoading: _isSaving,
-                  onPressed: isBusy ? null : _saveServerIp,
-                ),
-                const SizedBox(height: 12),
-                _buildSecondaryButton(
-                  label: 'Tự động tìm máy chủ',
-                  icon: Icons.wifi_tethering_rounded,
-                  isLoading: _isDiscovering,
-                  onPressed: isBusy ? null : _autoDiscoverServer,
-                ),
-                const SizedBox(height: 12),
-                _buildSecondaryButton(
-                  label: 'Kiểm tra API',
-                  icon: Icons.cloud_done_rounded,
-                  isLoading: _isTesting,
-                  onPressed: isBusy ? null : _testApi,
-                ),
                 if (_connectionMessage != null) ...[
                   const SizedBox(height: 18),
                   _buildStatusCard(
@@ -381,76 +379,6 @@ class _DevApiConfigScreenState extends ConsumerState<DevApiConfigScreen> {
                     type: _resolveStatusType(_connectionMessage!),
                   ),
                 ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeroCard() {
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: _kSurface.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: _kPrimary.withValues(alpha: 0.12),
-            blurRadius: 26,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [_kPrimary, _kSecondary],
-              ),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: _kPrimary.withValues(alpha: 0.28),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.settings_ethernet_rounded,
-              color: Colors.white,
-              size: 28,
-            ),
-          ),
-          const SizedBox(width: 16),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Thiết lập mạng phát triển',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: _kTitle,
-                  ),
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Nhập IP thủ công hoặc để ứng dụng tự tìm backend trong mạng LAN.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.5,
-                    color: _kTextMuted,
-                  ),
-                ),
               ],
             ),
           ),

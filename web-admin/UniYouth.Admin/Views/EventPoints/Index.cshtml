@@ -1,4 +1,4 @@
-﻿@model UniYouth.Admin.Models.ViewModels.EventPoints.EventPointListViewModel
+@model UniYouth.Admin.Models.ViewModels.EventPoints.EventPointListViewModel
 
 @{
     ViewData["Title"] = "Cấu hình Điểm";
@@ -9,7 +9,7 @@
 <partial name="_Alerts" />
 
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
         <div>
             <partial name="UI/_PageHeader" />
             <nav aria-label="breadcrumb">
@@ -25,12 +25,21 @@
         </a>
     </div>
 
+    <nav class="uy-task-nav" aria-label="Điểm theo vai trò">
+        @if (Model.AvailableRolesToAdd.Any())
+        {
+            <a href="#point-create"><i class="bi bi-plus-circle" aria-hidden="true"></i>Thêm quy tắc</a>
+        }
+        <a href="#point-rules"><i class="bi bi-list-check" aria-hidden="true"></i>Quy tắc hiện có</a>
+    </nav>
+
+    <div class="uy-task-grid uy-event-rules operations-rules">
     @* Form thêm quy tắc *@
     @if (Model.AvailableRolesToAdd.Any())
     {
         <div class="row mb-4">
             <div class="col-12">
-                <div class="card uy-section-card">
+                <div id="point-create" tabindex="-1" class="uy-task-section card uy-section-card">
                     <div class="card-header bg-light uy-section-card-header">
                         <h5 class="mb-0 uy-section-card-title"><i class="bi bi-plus-circle me-2"></i>Thêm Quy tắc Điểm</h5>
                     </div>
@@ -77,7 +86,7 @@
     @* Bảng quy tắc hiện có *@
     <div class="row">
         <div class="col-12">
-            <div class="card uy-section-card">
+            <div id="point-rules" tabindex="-1" class="uy-task-section card uy-section-card">
                 <div class="card-header bg-light uy-section-card-header">
                     <h5 class="mb-0 uy-section-card-title"><i class="bi bi-list me-2"></i>Quy tắc Điểm (@Model.TotalRules)</h5>
                 </div>
@@ -151,6 +160,7 @@
                 </div>
             </div>
         </div>
+    </div>
     </div>
 </div>
 

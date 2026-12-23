@@ -1,18 +1,18 @@
 @model UniYouth.Admin.Models.ViewModels.Home.HomeOverviewViewModel
 
-<div class="row g-3 mb-4 home-metric-grid">
+<div class="workspace-metrics mb-4 home-metric-grid">
     <div class="col-xl-3 col-md-6">
         @{
             var totalEventsMetricViewData = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
             {
                 ["MetricLabel"] = "Tổng số sự kiện",
-                ["MetricValueHtml"] = $"<span class=\"counter\" data-target=\"{Model.TotalEvents}\">0</span>",
-                ["MetricHelper"] = "Tăng 12% so với tháng trước",
+                ["MetricValueHtml"] = Model.TotalEvents?.ToString("N0") ?? "—",
+                ["MetricHelper"] = "Trong phạm vi quản lý",
                 ["MetricIcon"] = "bi bi-calendar-event",
                 ["MetricTone"] = "primary"
             };
         }
-        <div class="home-metric-card animate-fade-in" data-delay="0">
+        <div class="home-metric-card">
             <partial name="UI/_MetricCard" view-data="totalEventsMetricViewData" />
         </div>
     </div>
@@ -22,13 +22,13 @@
             var ongoingMetricViewData = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
             {
                 ["MetricLabel"] = "Đang diễn ra",
-                ["MetricValueHtml"] = $"<span class=\"counter\" data-target=\"{Model.OngoingEvents}\">0</span>",
-                ["MetricHelper"] = $"{Model.TodayOngoingEvents} sự kiện diễn ra hôm nay",
+                ["MetricValueHtml"] = Model.OngoingEvents?.ToString("N0") ?? "—",
+                ["MetricHelper"] = "Theo trạng thái sự kiện",
                 ["MetricIcon"] = "bi bi-play-circle",
                 ["MetricTone"] = "success"
             };
         }
-        <div class="home-metric-card animate-fade-in" data-delay="100">
+        <div class="home-metric-card">
             <partial name="UI/_MetricCard" view-data="ongoingMetricViewData" />
         </div>
     </div>
@@ -37,14 +37,14 @@
         @{
             var attendanceMetricViewData = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
             {
-                ["MetricLabel"] = "Lượt điểm danh",
-                ["MetricValueHtml"] = $"<span class=\"counter\" data-target=\"{Model.TotalValidAttendances}\">0</span>",
-                ["MetricHelper"] = $"{Model.AttendanceRatePercent}% tỷ lệ tham gia",
+                ["MetricLabel"] = "Điểm danh hợp lệ",
+                ["MetricValueHtml"] = Model.TotalValidAttendances?.ToString("N0") ?? "—",
+                ["MetricHelper"] = Model.AttendanceRatePercent is int rate ? $"{rate}% tỷ lệ tham gia" : "Chưa có tỷ lệ tham gia",
                 ["MetricIcon"] = "bi bi-person-check",
                 ["MetricTone"] = "info"
             };
         }
-        <div class="home-metric-card animate-fade-in" data-delay="200">
+        <div class="home-metric-card">
             <partial name="UI/_MetricCard" view-data="attendanceMetricViewData" />
         </div>
     </div>
@@ -53,15 +53,29 @@
         @{
             var draftMetricViewData = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
             {
-                ["MetricLabel"] = "Chờ xử lý",
-                ["MetricValueHtml"] = $"<span class=\"counter\" data-target=\"{Model.DraftEvents}\">0</span>",
-                ["MetricHelper"] = "Cần xem xét",
+                ["MetricLabel"] = "Sự kiện nháp",
+                ["MetricValueHtml"] = Model.DraftEvents?.ToString("N0") ?? "—",
+                ["MetricHelper"] = "Chưa công bố",
                 ["MetricIcon"] = "bi bi-clock-history",
                 ["MetricTone"] = "warning"
             };
         }
-        <div class="home-metric-card animate-fade-in" data-delay="300">
+        <div class="home-metric-card">
             <partial name="UI/_MetricCard" view-data="draftMetricViewData" />
         </div>
     </div>
+    @if (Model.TotalUsers is int users)
+    {
+        var usersMetric = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+        {
+            ["MetricLabel"] = "Người dùng",
+            ["MetricValueHtml"] = users.ToString("N0"),
+            ["MetricHelper"] = "Tài khoản trong hệ thống",
+            ["MetricIcon"] = "bi bi-people",
+            ["MetricTone"] = "primary"
+        };
+        <div class="home-metric-card">
+            <partial name="UI/_MetricCard" view-data="usersMetric" />
+        </div>
+    }
 </div>

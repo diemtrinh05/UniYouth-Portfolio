@@ -17,8 +17,13 @@
     <link rel="stylesheet" href="/css/tokens.css" />
     <link rel="stylesheet" href="/css/site.css" />
     @await RenderSectionAsync("Styles", required: false)
+    <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 </head>
-<body class="auth-status-page @bodyClass">
+<body class="auth-status-page operations-status @bodyClass">
+    <header class="operations-auth-brand">
+        <a asp-controller="Home" asp-action="Index"><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i> UniYouth Admin</a>
+    </header>
     @RenderBody()
 
     @await RenderSectionAsync("Scripts", required: false)

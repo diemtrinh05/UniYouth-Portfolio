@@ -20,7 +20,8 @@ namespace UniYouth.Admin.Filters
             "/account/verifyresetotp",
             "/account/resendresetotp",
             "/account/resetpassword",
-            "/account/accessdenied"
+            "/account/accessdenied",
+            "/home/error"
         };
 
         public AdminAuthorizeFilter(

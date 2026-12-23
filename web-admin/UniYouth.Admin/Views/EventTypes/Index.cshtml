@@ -1,4 +1,4 @@
-﻿@model UniYouth.Admin.Models.ViewModels.EventTypes.EventTypesIndexViewModel
+@model UniYouth.Admin.Models.ViewModels.EventTypes.EventTypesIndexViewModel
 @{
     ViewData["Title"] = "Quản lý loại sự kiện";
     ViewData["PageIcon"] = "bi bi-tags";
@@ -8,9 +8,18 @@
 
 <partial name="UI/_PageHeader" />
 
+<nav class="uy-task-nav" aria-label="Danh mục sự kiện">
+    @if (ViewBag.IsAdmin == true)
+    {
+        <a href="#event-type-create"><i class="bi bi-plus-circle" aria-hidden="true"></i>Tạo loại</a>
+    }
+    <a href="#event-type-list"><i class="bi bi-tags" aria-hidden="true"></i>Danh sách loại</a>
+</nav>
+
+<div class="uy-catalog-grid operations-catalog">
 @if (ViewBag.IsAdmin == true)
 {
-    <div class="card mb-4 uy-section-card">
+    <div id="event-type-create" tabindex="-1" class="uy-task-section card mb-4 uy-section-card">
         <div class="card-header bg-light uy-section-card-header">
             <strong class="uy-section-card-title"><i class="bi bi-plus-circle me-2"></i>Tạo loại sự kiện</strong>
         </div>
@@ -40,7 +49,7 @@
     </div>
 }
 
-<div class="card uy-section-card">
+<div id="event-type-list" tabindex="-1" class="uy-task-section card uy-section-card">
     <div class="card-header bg-light d-flex justify-content-between align-items-center uy-section-card-header">
         <strong class="uy-section-card-title"><i class="bi bi-list-ul me-2"></i>Danh sách loại sự kiện</strong>
         <span class="text-muted small">Tổng: @Model.Items.Count</span>
@@ -137,6 +146,8 @@
             <partial name="UI/_EmptyState" view-data="emptyStateViewData" />
         }
     </div>
+</div>
+
 </div>
 
 @section Scripts {

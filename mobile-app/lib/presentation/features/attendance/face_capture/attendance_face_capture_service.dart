@@ -754,10 +754,10 @@ class _AttendanceLivenessCapturePageState
         !_isInitializing;
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFFF5F7FC),
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
+        backgroundColor: const Color(0xFFF5F7FC),
+        foregroundColor: const Color(0xFF1E293B),
         elevation: 0,
         title: Text(
           widget.flowMode == FaceCaptureFlowMode.enroll
@@ -765,124 +765,138 @@ class _AttendanceLivenessCapturePageState
               : 'Quét khuôn mặt',
         ),
       ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (canShowPreview) CameraPreview(controller),
-          if (!canShowPreview) const ColoredBox(color: Colors.black),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.black.withValues(alpha: 0.6),
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: 0.7),
-                ],
-              ),
-            ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              child: Column(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  const SizedBox(height: 12),
-                  _FaceGuideFrame(borderColor: _buildGuideColor()),
-                  const Spacer(),
-                  Text(
-                    _buildInstructionText(),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                  if (canShowPreview) CameraPreview(controller),
+                  if (!canShowPreview) const ColoredBox(color: Colors.black),
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 300),
+                      child: _FaceGuideFrame(borderColor: _buildGuideColor()),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  if (_isInitializing ||
-                      _isCapturing ||
-                      _countdownSeconds != null)
-                    Column(
-                      children: [
-                        if (_countdownSeconds != null)
-                          Container(
-                            width: 54,
-                            height: 54,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.45),
-                              ),
-                            ),
-                            child: Text(
-                              '$_countdownSeconds',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          )
-                        else
-                          const SizedBox(
-                            width: 28,
-                            height: 28,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: Colors.white,
-                            ),
-                          ),
-                        const SizedBox(height: 12),
-                        Text(
-                          _countdownSeconds != null
-                              ? 'Chuẩn bị chụp ảnh đăng ký'
-                              : _isCapturing
-                              ? 'Đã lấy $_capturedFrames/$_burstFrameCount frame'
-                              : 'Đang khởi tạo phiên quét liveness',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    )
-                  else if (_errorMessage != null)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              side: const BorderSide(color: Colors.white54),
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                            ),
-                            child: const Text('Hủy'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: _initializeCameraAndCapture,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFF1976D2),
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                            ),
-                            child: const Text('Thử lại'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: 20),
                 ],
               ),
             ),
-          ),
-        ],
+            Flexible(
+              fit: FlexFit.loose,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _buildInstructionText(),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Color(0xFF2459D4),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_isInitializing ||
+                        _isCapturing ||
+                        _countdownSeconds != null)
+                      Column(
+                        children: [
+                          if (_countdownSeconds != null)
+                            Container(
+                              width: 54,
+                              height: 54,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEAF0FF),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Color(0xFFE2E8F0)),
+                              ),
+                              child: Text(
+                                '$_countdownSeconds',
+                                style: const TextStyle(
+                                  color: Color(0xFF2459D4),
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            )
+                          else if (_isCapturing)
+                            LinearProgressIndicator(
+                              value: (_capturedFrames / _burstFrameCount).clamp(
+                                0.0,
+                                1.0,
+                              ),
+                              semanticsLabel: 'Khung hình đã chụp',
+                            )
+                          else
+                            const SizedBox(
+                              width: 28,
+                              height: 28,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.4,
+                                color: Color(0xFF2459D4),
+                              ),
+                            ),
+                          const SizedBox(height: 12),
+                          Text(
+                            _countdownSeconds != null
+                                ? 'Chuẩn bị chụp ảnh đăng ký'
+                                : _isCapturing
+                                ? 'Đã chụp $_capturedFrames/$_burstFrameCount khung hình'
+                                : 'Đang khởi động camera',
+                            style: const TextStyle(
+                              color: Color(0xFF4E6080),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      )
+                    else if (_errorMessage != null)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.of(context).pop(),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFF2459D4),
+                                side: const BorderSide(
+                                  color: Color(0xFFE2E8F0),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                              ),
+                              child: const Text('Hủy'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: _initializeCameraAndCapture,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF1976D2),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                              ),
+                              child: const Text('Thử lại'),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -897,20 +911,27 @@ class _FaceGuideFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return AspectRatio(
       aspectRatio: 3 / 4,
-      child: Container(
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
           border: Border.all(color: borderColor, width: 3),
         ),
         child: Center(
-          child: Container(
-            width: 180,
-            height: 220,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(120),
-              border: Border.all(
-                color: borderColor.withValues(alpha: 0.9),
-                width: 2,
+          child: FractionallySizedBox(
+            widthFactor: .65,
+            heightFactor: .72,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.rectangle,
+                borderRadius: BorderRadius.circular(120),
+                border: Border.all(
+                  color: borderColor.withValues(alpha: 0.9),
+                  width: 2,
+                ),
               ),
             ),
           ),

@@ -1,4 +1,4 @@
-﻿@model UniYouth.Admin.Models.ViewModels.Attendance.EventAttendanceListViewModel
+@model UniYouth.Admin.Models.ViewModels.Attendance.EventAttendanceListViewModel
 
 @{
     ViewData["Title"] = "Danh sách Điểm danh";
@@ -41,8 +41,13 @@
 
 <div class="container-fluid">
     <partial name="Partials/_AttendanceHeader" model="Model" />
+    <a class="btn btn-outline-primary mb-3" asp-controller="AttendanceCorrections" asp-action="Index">Điều chỉnh điểm danh</a>
     <partial name="Partials/_AttendanceStatistics" model="Model" />
-    <partial name="Partials/_AttendanceFilters" model="Model" />
+    <div class="operations-query operations-attendance">
+        <aside aria-label="Điều kiện đối chiếu">
+            <partial name="Partials/_AttendanceFilters" model="Model" />
+        </aside>
+        <section class="operations-query-results" aria-label="Các lượt điểm danh">
 
     <div class="row">
         <div class="col-12">
@@ -64,8 +69,8 @@
                         <span class="badge bg-dark me-2">
                             <i class="bi bi-shield-exclamation me-1"></i>Suspicious trang hiện tại: @Model.SuspiciousAttendances
                         </span>
-                        <button class="btn btn-sm btn-outline-primary" type="button" data-attendance-export="true" aria-label="Xuất danh sách điểm danh ra Excel">
-                            <i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-attendance-export="true" aria-label="Xuất trang điểm danh hiện tại dưới dạng CSV">
+                            <i class="bi bi-file-earmark-excel me-1"></i>Xuất trang CSV
                         </button>
                     </div>
                 </div>
@@ -432,9 +437,12 @@
             </div>
         </div>
     </div>
+        </section>
+    </div>
 </div>
 
 @section Scripts {
+    <script src="~/js/csv-cell.js" asp-append-version="true"></script>
     <script src="~/js/attendance-index.js"
             asp-append-version="true"
             data-attendance-export-file-name="DanhSachDiemDanh_Event@(Model.EventId)_@(DateTime.Now.ToString("yyyyMMdd")).csv"></script>

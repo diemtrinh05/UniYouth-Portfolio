@@ -4,7 +4,7 @@
     var icon = ViewData["PageIcon"]?.ToString();
 }
 
-<div class="uy-page-header">
+<header class="uy-page-header">
     <div class="uy-page-header-main">
         <h1 class="uy-page-title">
             @if (!string.IsNullOrWhiteSpace(icon))
@@ -18,4 +18,4 @@
             <p class="uy-page-subtitle">@subtitle</p>
         }
     </div>
-</div>
+</header>

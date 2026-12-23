@@ -1,9 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../../shared/loading_rows.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../../shared/uniyouth_theme.dart';
+
+import '../../../../../domain/entities/events/event_status.dart';
 import '../../../../../domain/usecases/events/get_event_types_usecase.dart';
 import '../../../../../domain/usecases/events/get_events_usecase.dart';
 import '../../../app/providers/app_provider_graph.dart';
@@ -17,13 +22,13 @@ import 'state/event_list_provider.dart';
 import 'state/event_list_state.dart';
 
 // ─── Design Tokens ────────────────────────────────────────────────────────────
-const _kBlue = Color(0xFF1565C0);
+const _kBlue = UniYouthTheme.primary;
 const _kBlueSky = Color(0xFF42A5F5);
-const _kBlueLight = Color(0xFFE3F2FD);
-const _kCyan = Color(0xFF00BCD4);
-const _kBg = Color(0xFFF0F7FF);
-const _kTextDark = Color(0xFF0D1B2A);
-const _kTextMid = Color(0xFF546E7A);
+const _kBlueLight = UniYouthTheme.primaryLight;
+const _kCyan = UniYouthTheme.teal;
+const _kBg = UniYouthTheme.canvas;
+const _kTextDark = UniYouthTheme.ink;
+const _kTextMid = UniYouthTheme.muted;
 const List<_EventStatusFilterOption> _statusFilterOptions =
     <_EventStatusFilterOption>[
       _EventStatusFilterOption(value: null, label: 'Tất cả'),
@@ -554,8 +559,7 @@ class _EventListPageState extends ConsumerState<EventListPage>
       backgroundColor: Colors.white,
       foregroundColor: _kTextDark,
       elevation: 0,
-      floating: true,
-      snap: true,
+      pinned: true,
       titleSpacing: 16,
       title: _isSearchVisible
           ? Container(
@@ -765,7 +769,7 @@ class _EventListPageState extends ConsumerState<EventListPage>
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF1565C0), Color(0xFF42A5F5)],
+                        colors: [UniYouthTheme.primary, Color(0xFF42A5F5)],
                       ),
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -814,7 +818,7 @@ class _EventListPageState extends ConsumerState<EventListPage>
 
   Widget _buildListBody(EventListState state) {
     if (state.isInitialLoading) {
-      return const Center(child: CircularProgressIndicator(color: _kBlue));
+      return const LoadingRows(label: 'Đang tải sự kiện');
     }
 
     if (state.errorMessage != null && state.items.isEmpty) {
@@ -828,22 +832,14 @@ class _EventListPageState extends ConsumerState<EventListPage>
     if (state.items.isEmpty) {
       return RefreshIndicator(
         onRefresh: _loadFirstPage,
-        color: _kBlue,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            const SizedBox(height: 100),
-            Center(
-              child: Column(
-                children: [
-                  Icon(Icons.event_busy_rounded, color: _kBlueSky, size: 56),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Không có sự kiện phù hợp',
-                    style: TextStyle(color: _kTextMid, fontSize: 15),
-                  ),
-                ],
-              ),
+          padding: const EdgeInsets.only(top: 36),
+          children: const [
+            AppStatusView(
+              icon: Icons.event_busy_rounded,
+              title: 'Không có sự kiện phù hợp',
+              message: 'Thử đổi từ khóa hoặc bộ lọc.',
             ),
           ],
         ),
@@ -874,24 +870,22 @@ class _EventListPageState extends ConsumerState<EventListPage>
   Widget _buildEventCard(EventListItem item) {
     final statusColor = _statusColor(item.status);
     final statusBg = _statusBg(item.status);
+    final hasOpenSlots =
+        EventStatusParser.fromApiValue(item.status) == EventStatus.open &&
+        item.hasAvailableSlots;
     final thumbnailUrl = (item.thumbnailUrl ?? '').trim();
     final locationName = (item.locationName ?? '').trim();
 
-    return GestureDetector(
-      onTap: () => unawaited(_openEventDetail(item.eventId)),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: _kBlue.withValues(alpha: 0.07),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: UniYouthTheme.line),
+      ),
+      child: InkWell(
+        onTap: () => unawaited(_openEventDetail(item.eventId)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -901,7 +895,7 @@ class _EventListPageState extends ConsumerState<EventListPage>
               ),
               child: SizedBox(
                 width: double.infinity,
-                height: 184,
+                height: thumbnailUrl.isNotEmpty ? 156 : 88,
                 child: thumbnailUrl.isNotEmpty
                     ? Image.network(
                         thumbnailUrl,
@@ -964,7 +958,7 @@ class _EventListPageState extends ConsumerState<EventListPage>
                           ),
                         ),
                       ),
-                      if (item.hasAvailableSlots)
+                      if (hasOpenSlots)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,

@@ -1,0 +1,7 @@
+**
+!UniYouth.Admin/
+!UniYouth.Admin/**
+**/bin/
+**/obj/
+**/appsettings.*.json
+**/.env*

@@ -16,6 +16,7 @@ namespace UniYouth.Admin.Controllers
         }
 
         [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult RealtimeToken()
         {
             if (!Request.Cookies.TryGetValue(AuthCookieHelper.AccessTokenCookieName, out var token)
@@ -25,6 +26,24 @@ namespace UniYouth.Admin.Controllers
             }
 
             return Json(new { success = true, token });
+        }
+
+        [HttpGet("/support-chat/{id:int}/attachments/{messageId:int}")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> DownloadAttachment(int id, int messageId, CancellationToken cancellationToken)
+        {
+            using var response = await _supportChatApiService.DownloadAttachmentAsync(id, messageId, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return StatusCode((int)response.StatusCode);
+            }
+
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            var fileName = response.Content.Headers.ContentDisposition?.FileNameStar
+                ?? response.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                ?? "minh-chung";
+            return File(await response.Content.ReadAsByteArrayAsync(cancellationToken),
+                response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream", fileName);
         }
 
         [HttpGet("/support-chat")]

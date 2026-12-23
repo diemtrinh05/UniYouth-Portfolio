@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -62,6 +63,7 @@ class SupportChatRemoteDataSource extends BaseRemoteDataSource {
     required int conversationId,
     required int pageNumber,
     required int pageSize,
+    int? beforeMessageId,
   }) async {
     final response = await runRequest(
       () => dio.get<dynamic>(
@@ -69,11 +71,42 @@ class SupportChatRemoteDataSource extends BaseRemoteDataSource {
         queryParameters: <String, dynamic>{
           'pageNumber': pageNumber,
           'pageSize': pageSize,
+          'newestFirst': true,
+          'beforeMessageId': ?beforeMessageId,
         },
       ),
     );
     return SupportMessagePageModel.fromApiResponse(
       _asStringDynamicMap(response.data),
+    );
+  }
+
+  Future<({Uint8List bytes, String fileName})> downloadAttachment({
+    required int conversationId,
+    required int messageId,
+  }) async {
+    final response = await runRequest(
+      () => dio.get<List<int>>(
+        '/api/support-chat/conversations/$conversationId/messages/$messageId/attachment',
+        options: Options(responseType: ResponseType.bytes),
+      ),
+    );
+    final extension = switch (response.headers.value(
+      Headers.contentTypeHeader,
+    )) {
+      'application/pdf' => 'pdf',
+      'image/jpeg' => 'jpg',
+      'image/png' => 'png',
+      'image/webp' => 'webp',
+      _ => throw StateError('Định dạng tệp minh chứng không hợp lệ.'),
+    };
+    final body = response.data;
+    if (body == null || body.isEmpty) {
+      throw StateError('Tệp minh chứng trống.');
+    }
+    return (
+      bytes: Uint8List.fromList(body),
+      fileName: 'minh-chung-$messageId.$extension',
     );
   }
 

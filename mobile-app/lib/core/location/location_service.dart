@@ -5,11 +5,13 @@ class GeoLocationPoint {
     required this.latitude,
     required this.longitude,
     required this.capturedAt,
+    this.accuracyMeters,
   });
 
   final double latitude;
   final double longitude;
   final DateTime capturedAt;
+  final double? accuracyMeters;
 }
 
 abstract class LocationService {
@@ -45,6 +47,7 @@ class GeolocatorLocationService implements LocationService {
       latitude: position.latitude,
       longitude: position.longitude,
       capturedAt: DateTime.now(),
+      accuracyMeters: position.accuracy,
     );
   }
 }

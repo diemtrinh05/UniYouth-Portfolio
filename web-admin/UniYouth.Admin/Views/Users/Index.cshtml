@@ -1,4 +1,4 @@
-﻿@using System.Text.Json
+@using System.Text.Json
 @model UniYouth.Admin.Models.ViewModels.Users.UserManagementViewModel
 @{
     ViewData["Title"] = "Quản lý người dùng";
@@ -56,11 +56,19 @@
 
 <partial name="UI/_PageHeader" />
 
-<partial name="Partials/_UsersTableCard" model="Model" />
+<nav class="uy-task-nav" aria-label="Quản trị người dùng">
+    <a href="#users-directory"><i class="bi bi-people" aria-hidden="true"></i>Danh sách tài khoản</a>
+    <a href="#users-create"><i class="bi bi-person-plus" aria-hidden="true"></i>Tạo người dùng</a>
+</nav>
+
+<div class="operations-desk operations-desk--directory">
+<div id="users-directory" tabindex="-1" class="uy-task-section">
+    <partial name="Partials/_UsersTableCard" model="Model" />
+</div>
 
 <div class="row">
     <div class="col-12">
-        <div class="card mb-4 uy-section-card">
+        <div id="users-create" tabindex="-1" class="uy-task-section card mb-4 uy-section-card">
             <div class="card-header bg-light uy-section-card-header">
                 <strong class="uy-section-card-title"><i class="bi bi-person-plus me-2"></i>Tạo người dùng</strong>
             </div>
@@ -199,6 +207,8 @@
     </div>
 </div>
 
+
+</div>
 <partial name="Partials/_UserActionModals" model="Model" />
 
 @if (!string.IsNullOrWhiteSpace(lastAdminUserApiData))

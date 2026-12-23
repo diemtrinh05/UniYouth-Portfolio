@@ -107,7 +107,7 @@ namespace UniYouth.Admin.Services.Stats
                     var pageResult = await GetAllEventsStatsPageAsync(pageNumber, pageSize);
                     if (pageResult == null)
                     {
-                        return pageNumber == 1 ? null : allItems;
+                        return null;
                     }
 
                     var (items, hasNextPage) = pageResult.Value;

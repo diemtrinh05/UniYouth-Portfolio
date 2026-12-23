@@ -22,6 +22,7 @@ class QrCheckInNotifierDependencies {
     required this.checkInUseCase,
     required this.getCheckInRequirementsUseCase,
     required this.enableFaceVerification,
+    this.expectedEventId,
   });
 
   final CameraPermissionService cameraPermissionService;
@@ -32,6 +33,7 @@ class QrCheckInNotifierDependencies {
   final CheckInUseCase checkInUseCase;
   final GetCheckInRequirementsUseCase getCheckInRequirementsUseCase;
   final bool enableFaceVerification;
+  final int? expectedEventId;
 
   @override
   bool operator ==(Object other) {
@@ -46,7 +48,8 @@ class QrCheckInNotifierDependencies {
         other.clientDeviceIdService == clientDeviceIdService &&
         other.checkInUseCase == checkInUseCase &&
         other.getCheckInRequirementsUseCase == getCheckInRequirementsUseCase &&
-        other.enableFaceVerification == enableFaceVerification;
+        other.enableFaceVerification == enableFaceVerification &&
+        other.expectedEventId == expectedEventId;
   }
 
   @override
@@ -60,6 +63,7 @@ class QrCheckInNotifierDependencies {
       checkInUseCase,
       getCheckInRequirementsUseCase,
       enableFaceVerification,
+      expectedEventId,
     );
   }
 }
@@ -116,7 +120,9 @@ final qrCheckInNotifierByDependenciesProvider = StateNotifierProvider
         deviceInfoService: dependencies.deviceInfoService,
         clientDeviceIdService: dependencies.clientDeviceIdService,
         checkInUseCase: dependencies.checkInUseCase,
-        getCheckInRequirementsUseCase: dependencies.getCheckInRequirementsUseCase,
+        getCheckInRequirementsUseCase:
+            dependencies.getCheckInRequirementsUseCase,
         enableFaceVerification: dependencies.enableFaceVerification,
+        expectedEventId: dependencies.expectedEventId,
       );
     });

@@ -17,9 +17,30 @@ class AuthSessionLifecycleRepository {
   final AuthRemoteDataSource _authRemoteDataSource;
   final AuthSessionRepository _authSessionRepository;
   final InMemoryAuthTokenProvider _tokenProvider;
+  Future<bool>? _refreshInFlight;
+  int? _refreshVersion;
 
-  Future<bool> tryRefreshSession() async {
-    final currentSession = await _authSessionRepository.readSession();
+  Future<bool> tryRefreshSession() {
+    final version = _tokenProvider.sessionVersion;
+    if (_refreshVersion == version && _refreshInFlight != null) {
+      return _refreshInFlight!;
+    }
+    final future = _refreshSession(version);
+    _refreshVersion = version;
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) {
+        _refreshInFlight = null;
+      }
+    });
+  }
+
+  Future<bool> _refreshSession(int version) async {
+    final currentSession = await _tokenProvider.mutateSession(() async {
+      if (_tokenProvider.sessionVersion != version) return null;
+      return _authSessionRepository.readSession();
+    });
+    if (_tokenProvider.sessionVersion != version) return false;
     final refreshToken = currentSession?.refreshToken?.trim();
     if (refreshToken == null || refreshToken.isEmpty) {
       return false;
@@ -27,7 +48,6 @@ class AuthSessionLifecycleRepository {
 
     final refreshExpiresAt = currentSession?.refreshTokenExpiresAt;
     if (refreshExpiresAt != null && refreshExpiresAt.isBefore(DateTime.now())) {
-      await clearSession();
       return false;
     }
 
@@ -44,18 +64,17 @@ class AuthSessionLifecycleRepository {
             refreshed.refreshTokenExpiresAt ?? refreshExpiresAt,
       );
 
-      await _authSessionRepository.saveSession(nextSession);
-      _tokenProvider.setAccessToken(nextSession.token);
-      return true;
+      return await _tokenProvider.mutateSession(() async {
+        if (_tokenProvider.sessionVersion != version) return false;
+        await _authSessionRepository.saveSession(nextSession);
+        _tokenProvider.applyRefreshedToken(nextSession.token);
+        return true;
+      });
     } on AppError catch (error) {
       if (error.type == AppErrorType.unauthorized) {
-        await clearSession();
         return false;
       }
       rethrow;
-    } on FormatException {
-      await clearSession();
-      return false;
     }
   }
 
@@ -74,7 +93,11 @@ class AuthSessionLifecycleRepository {
   }
 
   Future<void> clearSession() async {
-    await _authSessionRepository.clearSession();
-    _tokenProvider.setAccessToken(null);
+    final version = _tokenProvider.sessionVersion;
+    await _tokenProvider.mutateSession(() async {
+      if (_tokenProvider.sessionVersion != version) return;
+      _tokenProvider.setAccessToken(null);
+      await _authSessionRepository.clearSession();
+    });
   }
 }

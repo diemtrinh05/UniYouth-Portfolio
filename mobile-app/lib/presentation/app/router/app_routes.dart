@@ -14,6 +14,7 @@
   static const eventList = '/events';
   static const eventDetail = '/events/detail';
   static const attendanceQrScan = '/attendance/qr-scan';
+  static const attendanceMethods = '/attendance/methods';
   static const attendanceHistory = '/attendance/history';
   static const pointsSummary = '/points/summary';
   static const pointsHistory = '/points/history';

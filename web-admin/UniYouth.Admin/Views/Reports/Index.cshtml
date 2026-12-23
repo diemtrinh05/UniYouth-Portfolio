@@ -1,4 +1,4 @@
-﻿ @model UniYouth.Admin.Models.ViewModels.Reports.EventReportListViewModel
+ @model UniYouth.Admin.Models.ViewModels.Reports.EventReportListViewModel
 @{
     ViewData["Title"] = "Báo cáo thống kê";
     ViewData["PageIcon"] = "bi bi-graph-up";
@@ -43,12 +43,12 @@
 <partial name="_Alerts" />
 
 @* Bộ lọc *@
-<div class="card mb-4 uy-section-card">
-    <div class="card-header bg-white uy-section-card-header">
-        <h5 class="mb-0 uy-section-card-title">
-            <i class="bi bi-funnel me-2"></i>Bộ lọc
-        </h5>
-    </div>
+<div class="operations-query operations-query--analysis">
+    <aside aria-label="Bộ lọc">
+<details class="card mb-4 uy-section-card workspace-filter" open>
+    <summary class="card-header uy-section-card-header">
+        <i class="bi bi-funnel" aria-hidden="true"></i> Bộ lọc
+    </summary>
     <div class="card-body">
         <form method="get" asp-action="Index" class="uy-filter-shell">
             <input type="hidden" name="pageNumber" value="1" />
@@ -106,9 +106,11 @@
             </div>
         </form>
     </div>
-</div>
+</details>
 
 @* Thẻ thống kê tổng quan *@
+</aside>
+<section class="operations-query-results" aria-label="Kết quả">
 <div class="row g-3 mb-4">
     <div class="col-md-3">
         @{
@@ -358,6 +360,9 @@
             </div>
         }
     </div>
+</div>
+
+</section>
 </div>
 
 @section Scripts {

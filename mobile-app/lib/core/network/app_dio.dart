@@ -7,10 +7,7 @@ import 'interceptors/error_interceptor.dart';
 class AppDio {
   AppDio._();
 
-  static Dio? _sharedDio;
-  static String? _sharedBaseUrl;
-
-  static Dio getSharedInstance({
+  static Dio createAuthenticatedInstance({
     required String baseUrl,
     required AuthTokenProvider tokenProvider,
     Future<bool> Function()? tryRefreshToken,
@@ -19,22 +16,15 @@ class AppDio {
     Duration sendTimeout = const Duration(seconds: 30),
     Duration receiveTimeout = const Duration(seconds: 30),
   }) {
-    if (_sharedDio == null) {
-      _sharedDio = _buildDio(
-        baseUrl: baseUrl,
-        tokenProvider: tokenProvider,
-        tryRefreshToken: tryRefreshToken,
-        onUnauthorized: onUnauthorized,
-        connectTimeout: connectTimeout,
-        sendTimeout: sendTimeout,
-        receiveTimeout: receiveTimeout,
-      );
-      _sharedBaseUrl = baseUrl;
-    } else if (_sharedBaseUrl != baseUrl) {
-      updateBaseUrl(baseUrl);
-    }
-
-    return _sharedDio!;
+    return _buildDio(
+      baseUrl: baseUrl,
+      tokenProvider: tokenProvider,
+      tryRefreshToken: tryRefreshToken,
+      onUnauthorized: onUnauthorized,
+      connectTimeout: connectTimeout,
+      sendTimeout: sendTimeout,
+      receiveTimeout: receiveTimeout,
+    );
   }
 
   static Dio _buildDio({
@@ -63,7 +53,7 @@ class AppDio {
     dio.interceptors.addAll([
       AuthInterceptor(
         tokenProvider: tokenProvider,
-        dioProvider: () => _sharedDio ?? dio,
+        dioProvider: () => dio,
         tryRefreshToken: tryRefreshToken,
         onUnauthorized: onUnauthorized,
       ),
@@ -92,15 +82,5 @@ class AppDio {
         },
       ),
     )..interceptors.add(ErrorInterceptor());
-  }
-
-  static void updateBaseUrl(String baseUrl) {
-    _sharedBaseUrl = baseUrl;
-    _sharedDio?.options.baseUrl = baseUrl;
-  }
-
-  static void resetSharedInstance() {
-    _sharedDio = null;
-    _sharedBaseUrl = null;
   }
 }

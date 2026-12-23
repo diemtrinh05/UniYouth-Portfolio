@@ -26,39 +26,6 @@
         }
     }
 
-    function animateCounters() {
-        const counters = document.querySelectorAll('.counter');
-        const speed = 200;
-
-        counters.forEach((counter) => {
-            const target = Number(counter.getAttribute('data-target') || 0);
-            const increment = target / speed;
-
-            const updateCount = () => {
-                const count = Number(counter.innerText || 0);
-                if (count < target) {
-                    counter.innerText = Math.ceil(count + increment);
-                    window.setTimeout(updateCount, 10);
-                    return;
-                }
-
-                counter.innerText = target.toLocaleString('vi-VN');
-            };
-
-            updateCount();
-        });
-    }
-
-    function fadeInElements() {
-        document.querySelectorAll('.animate-fade-in').forEach((element) => {
-            const delay = Number(element.getAttribute('data-delay') || 0);
-            window.setTimeout(() => {
-                element.style.opacity = '1';
-                element.style.transform = 'translateY(0)';
-            }, delay);
-        });
-    }
-
     function initializeTooltips() {
         document
             .querySelectorAll('[data-bs-toggle="tooltip"]')
@@ -67,7 +34,7 @@
 
     function initializeChart() {
         const chartElement = document.getElementById('eventsChart');
-        if (!chartElement) {
+        if (!chartElement || typeof Chart === 'undefined') {
             return;
         }
 
@@ -84,7 +51,7 @@
         };
 
         const eventsChart = new Chart(chartElement, {
-            type: 'line',
+            type: 'bar',
             data: {
                 labels: defaultSeries.labels,
                 datasets: [
@@ -92,19 +59,23 @@
                         label: 'Sự kiện đã tổ chức',
                         data: defaultSeries.eventCounts,
                         borderColor: primaryColor,
-                        backgroundColor: 'rgba(37, 99, 235, 0.10)',
+                        backgroundColor: 'rgba(37, 99, 235, 0.48)',
+                        borderRadius: 4,
                         tension: 0.4,
-                        fill: true,
+                        fill: false,
+                        yAxisID: 'events',
                         pointRadius: 4,
                         pointHoverRadius: 6
                     },
                     {
+                        type: 'line',
                         label: 'Lượt điểm danh hợp lệ',
                         data: defaultSeries.validAttendanceCounts,
                         borderColor: successColor,
                         backgroundColor: 'rgba(22, 163, 74, 0.10)',
                         tension: 0.4,
-                        fill: true,
+                        fill: false,
+                        yAxisID: 'attendance',
                         pointRadius: 4,
                         pointHoverRadius: 6
                     }
@@ -113,6 +84,7 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
                 plugins: {
                     legend: {
                         position: 'top',
@@ -124,10 +96,18 @@
                     tooltip: { mode: 'index', intersect: false }
                 },
                 scales: {
-                    y: {
+                    events: {
                         beginAtZero: true,
                         grid: { color: borderColor },
-                        ticks: { color: textMutedColor }
+                        title: { display: true, text: 'Sự kiện' },
+                        ticks: { color: textMutedColor, precision: 0 }
+                    },
+                    attendance: {
+                        position: 'right',
+                        beginAtZero: true,
+                        grid: { drawOnChartArea: false },
+                        title: { display: true, text: 'Lượt điểm danh' },
+                        ticks: { color: textMutedColor, precision: 0 }
                     },
                     x: {
                         grid: { display: false },
@@ -148,12 +128,25 @@
             eventsChart.data.datasets[0].data = selectedSeries.eventCounts;
             eventsChart.data.datasets[1].data = selectedSeries.validAttendanceCounts;
             eventsChart.update();
+            const tableBody = document.getElementById('eventsChartData');
+            tableBody?.replaceChildren(...selectedSeries.labels.map((label, index) => {
+                const row = document.createElement('tr');
+                const heading = document.createElement('th');
+                heading.scope = 'row';
+                heading.textContent = label;
+                row.append(heading);
+                row.insertCell().textContent = selectedSeries.eventCounts[index] ?? '—';
+                row.insertCell().textContent = selectedSeries.validAttendanceCounts[index] ?? '—';
+                return row;
+            }));
         };
 
         periodButtons.forEach((button) => {
             button.addEventListener('click', function () {
-                periodButtons.forEach((current) => current.classList.remove('active'));
-                this.classList.add('active');
+                periodButtons.forEach((current) => {
+                    current.classList.toggle('active', current === this);
+                    current.setAttribute('aria-pressed', String(current === this));
+                });
                 applyChartPeriod(this.getAttribute('data-period'));
             });
         });
@@ -272,8 +265,6 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         displayCurrentDate();
-        window.setTimeout(animateCounters, 300);
-        fadeInElements();
         initializeTooltips();
         initializeChart();
         initializeQrPreview();

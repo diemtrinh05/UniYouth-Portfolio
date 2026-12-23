@@ -1,7 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../shared/uniyouth_theme.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../domain/entities/events/event_status.dart';
+import '../../../domain/usecases/attendance/get_my_history_usecase.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import '../../app/router/app_routes.dart';
@@ -20,15 +25,12 @@ import 'home/state/home_event_preview_provider.dart';
 import 'home/state/home_event_preview_state.dart';
 
 // --- Design Tokens ---
-const _kBlue = Color(0xFF1565C0);
-const _kBlueDark = Color(0xFF0D47A1);
-const _kBlueMid = Color(0xFF1976D2);
+const _kBlue = UniYouthTheme.primary;
 const _kBlueSky = Color(0xFF42A5F5);
-const _kBlueLight = Color(0xFFE3F2FD);
-const _kCyan = Color(0xFF00BCD4);
-const _kSurface = Colors.white;
-const _kTextDark = Color(0xFF0D1B2A);
-const _kTextMid = Color(0xFF546E7A);
+const _kBlueLight = UniYouthTheme.primaryLight;
+const _kCyan = UniYouthTheme.teal;
+const _kTextDark = UniYouthTheme.ink;
+const _kTextMid = UniYouthTheme.muted;
 
 bool _isInsideAppShell(BuildContext context) =>
     ModalRoute.of(context)?.settings.name == AppRoutes.app;
@@ -52,11 +54,13 @@ class HomePage extends StatelessWidget {
     required this.onLogout,
     required this.getMyProfileUseCase,
     required this.getHomeEventPreviewUseCase,
+    this.getMyHistoryUseCase,
   });
 
   final Future<void> Function() onLogout;
   final GetMyProfileUseCase getMyProfileUseCase;
   final GetHomeEventPreviewUseCase getHomeEventPreviewUseCase;
+  final GetMyHistoryUseCase? getMyHistoryUseCase;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +68,7 @@ class HomePage extends StatelessWidget {
       onLogout: onLogout,
       getMyProfileUseCase: getMyProfileUseCase,
       getHomeEventPreviewUseCase: getHomeEventPreviewUseCase,
+      getMyHistoryUseCase: getMyHistoryUseCase,
       showNotificationEntry: true,
     );
   }
@@ -76,11 +81,13 @@ class HomeDashboardContent extends ConsumerStatefulWidget {
     required this.onLogout,
     required this.getMyProfileUseCase,
     required this.getHomeEventPreviewUseCase,
+    this.getMyHistoryUseCase,
     this.showNotificationEntry = true,
   });
   final Future<void> Function() onLogout;
   final GetMyProfileUseCase getMyProfileUseCase;
   final GetHomeEventPreviewUseCase getHomeEventPreviewUseCase;
+  final GetMyHistoryUseCase? getMyHistoryUseCase;
   final bool showNotificationEntry;
 
   @override
@@ -108,6 +115,7 @@ class _HomeDashboardContentState extends ConsumerState<HomeDashboardContent>
   late List<Animation<double>> _fadeAnims;
   late List<Animation<Offset>> _slideAnims;
   bool _hasShownFaceEnrollmentReminderDialog = false;
+  Future<AttendanceHistoryPageResult>? _attendancePreview;
 
   static const _quickActions = [
     _QuickAction(
@@ -126,7 +134,7 @@ class _HomeDashboardContentState extends ConsumerState<HomeDashboardContent>
       Icons.category_rounded,
       'Danh mục\nSự kiện',
       AppRoutes.eventFilters,
-      Color(0xFF1565C0),
+      UniYouthTheme.primary,
     ),
     _QuickAction(
       Icons.history_edu_rounded,
@@ -145,6 +153,7 @@ class _HomeDashboardContentState extends ConsumerState<HomeDashboardContent>
   @override
   void initState() {
     super.initState();
+    _attendancePreview = _loadAttendancePreview();
     _staggerCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -352,6 +361,15 @@ class _HomeDashboardContentState extends ConsumerState<HomeDashboardContent>
     return parts.last;
   }
 
+  Future<AttendanceHistoryPageResult>? _loadAttendancePreview() => widget
+      .getMyHistoryUseCase
+      ?.call(filter: const AttendanceHistoryFilter(pageNumber: 1, pageSize: 5));
+
+  Future<void> _refreshHome() async {
+    setState(() => _attendancePreview = _loadAttendancePreview());
+    await Future.wait([_loadHomeEventPreview(), _syncProfile()]);
+  }
+
   /// Chọn lời chào theo giờ trong ngày
   String _greeting() {
     final hour = DateTime.now().hour;
@@ -368,52 +386,62 @@ class _HomeDashboardContentState extends ConsumerState<HomeDashboardContent>
     final dashboardState = ref.watch(_homeDashboardStateProvider);
     final homeEventPreviewState = ref.watch(_homeEventPreviewStateProvider);
 
-    return CustomScrollView(
-      key: _scrollStorageKey,
-      slivers: [
-        SliverToBoxAdapter(child: _animated(0, _buildHeader(dashboardState))),
-        SliverToBoxAdapter(child: _animated(1, _buildHeroBanner())),
-        SliverToBoxAdapter(
-          child: _animated(
-            2,
-            _SectionTitle(
-              title: 'Hoạt động nhanh',
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-            ),
+    return RefreshIndicator(
+      onRefresh: _refreshHome,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        key: _scrollStorageKey,
+        slivers: [
+          SliverToBoxAdapter(child: _animated(0, _buildHeader(dashboardState))),
+          SliverToBoxAdapter(
+            child: _animated(1, _buildHeroBanner(homeEventPreviewState)),
           ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          sliver: SliverGrid(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) =>
-                  _animated(3, _QuickActionCard(action: _quickActions[index])),
-              childCount: _quickActions.length,
-            ),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.6,
-            ),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: _animated(
-            4,
-            _SectionTitle(
-              title: 'Khám phá sự kiện',
+          if (_attendancePreview != null)
+            SliverToBoxAdapter(child: _buildAttendancePreview()),
+          SliverToBoxAdapter(
+            child: _SectionTitle(
+              title: 'Lịch sự kiện',
               action: 'Xem tất cả',
               onAction: _openEventsTab,
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
             ),
           ),
-        ),
-        SliverToBoxAdapter(
-          child: _animated(5, _buildEventPreviewRow(homeEventPreviewState)),
-        ),
-        const SliverToBoxAdapter(child: SizedBox(height: 120)),
-      ],
+          SliverToBoxAdapter(
+            child: _buildEventPreviewRow(homeEventPreviewState),
+          ),
+          SliverToBoxAdapter(
+            child: _SectionTitle(
+              title: 'Tiện ích',
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns =
+                      MediaQuery.textScalerOf(context).scale(14) > 20 ? 1 : 2;
+                  return Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final action in _quickActions)
+                        SizedBox(
+                          width:
+                              (constraints.maxWidth - (columns - 1) * 10) /
+                              columns,
+                          child: _QuickActionCard(action: action),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+        ],
+      ),
     );
   }
 
@@ -441,44 +469,11 @@ class _HomeDashboardContentState extends ConsumerState<HomeDashboardContent>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Logo pill nhỏ
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [_kBlue, _kBlueSky]),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.school_rounded, color: Colors.white, size: 14),
-                      SizedBox(width: 5),
-                      Text(
-                        'UniYouth',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 12,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // Lời chào
                 Text(
                   _greeting(),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: _kTextMid,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: Theme.of(context).textTheme.labelMedium,
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 // Tên người dùng
                 dashboardState.isLoadingProfile
                     ? Container(
@@ -492,8 +487,8 @@ class _HomeDashboardContentState extends ConsumerState<HomeDashboardContent>
                     : Text(
                         dashboardState.fullName != null &&
                                 dashboardState.fullName!.isNotEmpty
-                            ? '${_shortName(dashboardState.fullName!)}! 👋'
-                            : 'Bạn ơi! 👋',
+                            ? _shortName(dashboardState.fullName!)
+                            : _greeting(),
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
@@ -546,7 +541,7 @@ class _HomeDashboardContentState extends ConsumerState<HomeDashboardContent>
                           vertical: 1,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE53935),
+                          color: UniYouthTheme.danger,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(color: Colors.white, width: 1.2),
                         ),
@@ -656,113 +651,119 @@ class _HomeDashboardContentState extends ConsumerState<HomeDashboardContent>
     if (confirmed == true) _logout();
   }
 
-  Widget _buildHeroBanner() {
-    return GestureDetector(
-      onTap: () => Navigator.of(context).pushNamed(AppRoutes.attendanceQrScan),
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [_kBlueDark, _kBlueMid, Color(0xFF0288D1)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+  Widget _buildHeroBanner(HomeEventPreviewState state) {
+    final now = DateTime.now();
+    final upcoming =
+        state.items.where((item) => item.startTime.isAfter(now)).toList()
+          ..sort((a, b) => a.startTime.compareTo(b.startTime));
+    final next = upcoming.firstOrNull;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        border: Border.all(color: UniYouthTheme.line),
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          colors: [
+            UniYouthTheme.primaryLight,
+            UniYouthTheme.skySurface,
+            UniYouthTheme.mintSurface,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      DateTimeFormatter.formatDate(now),
+                      style: text.labelMedium,
+                    ),
+                    const SizedBox(height: 5),
+                    Text('Điểm danh sự kiện', style: text.headlineSmall),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.qr_code_scanner_rounded,
+                size: 30,
+                color: UniYouthTheme.primary,
+              ),
+            ],
           ),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: _kBlue.withValues(alpha: 0.4),
-              blurRadius: 24,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'Hôm nay',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Quét QR\nĐiểm danh ngay!',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      height: 1.25,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.qr_code_scanner_rounded,
-                          color: _kBlue,
-                          size: 16,
-                        ),
-                        SizedBox(width: 6),
-                        Text(
-                          'Mở máy quét',
-                          style: TextStyle(
-                            color: _kBlue,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+          const SizedBox(height: 12),
+          if (next == null)
+            const Text('Chuẩn bị mã QR từ ban tổ chức để bắt đầu.')
+          else
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => _openEventDetail(next.eventId),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text('Sắp tới · ${next.eventName}'),
               ),
             ),
-            const SizedBox(width: 12),
-            Container(
-              width: 90,
-              height: 90,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Icon(
-                Icons.qr_code_2_rounded,
-                color: Colors.white,
-                size: 54,
-              ),
-            ),
-          ],
-        ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: () =>
+                Navigator.of(context).pushNamed(AppRoutes.attendanceMethods),
+            icon: const Icon(Icons.how_to_reg_outlined),
+            label: const Text('Bắt đầu điểm danh'),
+          ),
+        ],
       ),
     );
   }
+
+  Widget _buildAttendancePreview() =>
+      FutureBuilder<AttendanceHistoryPageResult>(
+        future: _attendancePreview,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting ||
+              !snapshot.hasData) {
+            return const SizedBox.shrink();
+          }
+          final items = snapshot.requireData.items;
+          final latest = items.firstOrNull;
+          final checkedToday = items.any(
+            (item) =>
+                item.isValid == true &&
+                DateUtils.isSameDay(
+                  item.checkInTime?.toLocal(),
+                  DateTime.now(),
+                ),
+          );
+          return Container(
+            margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            decoration: BoxDecoration(
+              color: UniYouthTheme.lilacSurface,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: ListTile(
+              leading: const Icon(
+                Icons.timeline_rounded,
+                color: UniYouthTheme.violet,
+              ),
+              title: Text(
+                checkedToday ? 'Đã điểm danh hôm nay' : 'Hoạt động điểm danh',
+              ),
+              subtitle: Text(latest?.eventName ?? 'Chưa có lượt điểm danh'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.attendanceHistory),
+            ),
+          );
+        },
+      );
 
   Widget _buildEventPreviewSkeleton() {
     return Container(
@@ -823,120 +824,23 @@ class _HomeDashboardContentState extends ConsumerState<HomeDashboardContent>
   }
 
   Widget _buildEventPreviewCard(HomeEventPreviewItem item) {
-    final statusColor = EventStatusUiMapper.foregroundColor(item.status);
-    final thumbnailUrl = (item.thumbnailUrl ?? '').trim();
-
-    return GestureDetector(
-      onTap: () => _openEventDetail(item.eventId),
-      child: Container(
-        width: 220,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: statusColor.withValues(alpha: 0.18)),
-          boxShadow: [
-            BoxShadow(
-              color: statusColor.withValues(alpha: 0.10),
-              blurRadius: 14,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final color = EventStatusUiMapper.foregroundColor(item.status);
+    return Material(
+      color: Colors.white,
+      child: ListTile(
+        onTap: () => _openEventDetail(item.eventId),
+        leading: Text(DateTimeFormatter.formatDate(item.startTime)),
+        title: Text(item.eventName),
+        subtitle: Wrap(
+          spacing: 8,
           children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(18),
-              ),
-              child: SizedBox(
-                height: 96,
-                width: double.infinity,
-                child: thumbnailUrl.isEmpty
-                    ? Container(
-                        color: _kBlueLight,
-                        alignment: Alignment.center,
-                        child: Icon(
-                          Icons.event_rounded,
-                          color: statusColor,
-                          size: 28,
-                        ),
-                      )
-                    : Image.network(
-                        thumbnailUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
-                          color: _kBlueLight,
-                          alignment: Alignment.center,
-                          child: Icon(
-                            Icons.image_outlined,
-                            color: statusColor,
-                            size: 28,
-                          ),
-                        ),
-                      ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.eventName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: _kTextDark,
-                        height: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.calendar_today_rounded,
-                          size: 11,
-                          color: statusColor,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            DateTimeFormatter.formatDate(item.startTime),
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: statusColor,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Spacer(),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _EventPreviewPill(
-                          label: item.statusName ?? 'Không rõ',
-                          color: statusColor,
-                        ),
-                        if (item.hasAvailableSlots)
-                          const _EventPreviewPill(
-                            label: 'Còn chỗ',
-                            color: _kCyan,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            Text(item.statusName ?? 'Không rõ', style: TextStyle(color: color)),
+            if (item.hasAvailableSlots &&
+                EventStatusParser.fromApiValue(item.status) == EventStatus.open)
+              const Text('Còn chỗ'),
           ],
         ),
+        trailing: const Icon(Icons.chevron_right_rounded),
       ),
     );
   }
@@ -1049,47 +953,24 @@ class _HomeDashboardContentState extends ConsumerState<HomeDashboardContent>
       );
     }
 
-    return SizedBox(
-      height: 192,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        itemCount: state.items.length,
-        separatorBuilder: (context, index) => const SizedBox(width: 12),
-        itemBuilder: (context, index) =>
-            _buildEventPreviewCard(state.items[index]),
-      ),
-    );
-  }
-}
-
-// --- Shared Widgets -----------------------------------------------------------
-class _EventPreviewPill extends StatelessWidget {
-  const _EventPreviewPill({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          children: [
+            for (final item in state.items) ...[
+              _buildEventPreviewCard(item),
+              const Divider(height: 1),
+            ],
+          ],
         ),
       ),
     );
   }
 }
 
+// --- Shared Widgets -----------------------------------------------------------
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle({
     required this.title,
@@ -1117,27 +998,18 @@ class _SectionTitle extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w900,
-              color: _kTextDark,
-            ),
-          ),
-          const Spacer(),
-          if (action != null)
-            GestureDetector(
-              onTap: onAction,
-              child: Text(
-                action!,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: _kBlueSky,
-                  fontWeight: FontWeight.w700,
-                ),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: _kTextDark,
               ),
             ),
+          ),
+          if (action != null)
+            TextButton(onPressed: onAction, child: Text(action!)),
         ],
       ),
     );
@@ -1158,46 +1030,22 @@ class _QuickActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => Navigator.of(context).pushNamed(action.route),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: _kSurface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: action.color.withValues(alpha: 0.12)),
-          boxShadow: [
-            BoxShadow(
-              color: action.color.withValues(alpha: 0.08),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: action.color.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(action.icon, color: action.color, size: 22),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                action.label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: _kTextDark,
-                  height: 1.35,
-                ),
-              ),
-            ),
-          ],
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => Navigator.of(context).pushNamed(action.route),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(action.icon, color: action.color),
+              const SizedBox(height: 7),
+              Text(action.label.replaceAll('\n', ' ')),
+            ],
+          ),
         ),
       ),
     );

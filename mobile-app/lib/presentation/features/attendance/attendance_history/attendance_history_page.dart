@@ -1,30 +1,32 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../../shared/loading_rows.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+
+import '../../../shared/uniyouth_theme.dart';
 
 import '../../../../../domain/usecases/attendance/get_my_history_usecase.dart';
 import '../../../shared/error_widgets/app_error_snackbar.dart';
 import '../../../shared/error_widgets/app_error_view.dart';
 import '../../../shared/formatters/date_time_formatter.dart';
 import '../../../shared/formatters/distance_formatter.dart';
+import 'attendance_corrections_page.dart';
 import 'state/attendance_history_notifier.dart';
 import 'state/attendance_history_provider.dart';
 import 'state/attendance_history_state.dart';
 
-const _kBlue = Color(0xFF1565C0);
-const _kBlueSky = Color(0xFF42A5F5);
-const _kBlueLight = Color(0xFFE3F2FD);
-const _kBg = Color(0xFFF0F7FF);
-const _kTextDark = Color(0xFF0D1B2A);
-const _kTextMid = Color(0xFF546E7A);
+const _kBlue = UniYouthTheme.primary;
+const _kBlueLight = UniYouthTheme.primaryLight;
+const _kBg = UniYouthTheme.canvas;
+const _kTextDark = UniYouthTheme.ink;
+const _kTextMid = UniYouthTheme.muted;
 
 class AttendanceHistoryPage extends ConsumerStatefulWidget {
-  const AttendanceHistoryPage({
-    super.key,
-    required this.getMyHistoryUseCase,
-  });
+  const AttendanceHistoryPage({super.key, required this.getMyHistoryUseCase});
   final GetMyHistoryUseCase getMyHistoryUseCase;
 
   @override
@@ -87,6 +89,15 @@ class _AttendanceHistoryPageState extends ConsumerState<AttendanceHistoryPage> {
   Future<void> _loadMore() =>
       ref.read(_attendanceHistoryStateProvider.notifier).loadMore();
 
+  Future<void> _openCorrections([AttendanceHistoryItem? item]) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AttendanceCorrectionsPage(attendance: item),
+      ),
+    );
+    if (mounted) await _loadFirstPage();
+  }
+
   void _showSnackBar(String message) =>
       AppErrorSnackBar.show(context, message: message);
 
@@ -121,6 +132,13 @@ class _AttendanceHistoryPageState extends ConsumerState<AttendanceHistoryPage> {
         backgroundColor: Colors.white,
         foregroundColor: _kTextDark,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Yêu cầu điều chỉnh của tôi',
+            onPressed: _openCorrections,
+            icon: const Icon(Icons.rule_rounded),
+          ),
+        ],
         title: const Text(
           'Lịch sử điểm danh',
           style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20),
@@ -132,7 +150,7 @@ class _AttendanceHistoryPageState extends ConsumerState<AttendanceHistoryPage> {
 
   Widget _buildBody(AttendanceHistoryState state) {
     if (state.isInitialLoading) {
-      return const Center(child: CircularProgressIndicator(color: _kBlue));
+      return const LoadingRows(label: 'Đang tải lịch sử điểm danh');
     }
 
     if (state.errorMessage != null && state.items.isEmpty) {
@@ -146,22 +164,15 @@ class _AttendanceHistoryPageState extends ConsumerState<AttendanceHistoryPage> {
     if (state.items.isEmpty) {
       return RefreshIndicator(
         onRefresh: _loadFirstPage,
-        color: _kBlue,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            const SizedBox(height: 100),
-            Center(
-              child: Column(
-                children: [
-                  const Icon(Icons.history_rounded, color: _kBlueSky, size: 56),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Không có lịch sử điểm danh',
-                    style: TextStyle(color: _kTextMid, fontSize: 15),
-                  ),
-                ],
-              ),
+          padding: const EdgeInsets.only(top: 36),
+          children: const [
+            AppStatusView(
+              icon: Icons.history_rounded,
+              title: 'Không có lịch sử điểm danh',
+              message:
+                  'Kết quả sẽ xuất hiện sau khi bạn điểm danh một sự kiện.',
             ),
           ],
         ),
@@ -192,7 +203,47 @@ class _AttendanceHistoryPageState extends ConsumerState<AttendanceHistoryPage> {
               child: Center(child: CircularProgressIndicator(color: _kBlue)),
             );
           }
-          return _buildAttendanceCard(state.items[itemIndex]);
+          final item = state.items[itemIndex];
+          final date = item.checkInTime?.toLocal();
+          final previous = itemIndex == 0
+              ? null
+              : state.items[itemIndex - 1].checkInTime?.toLocal();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (itemIndex == 0 || !DateUtils.isSameDay(date, previous))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 4),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      date == null
+                          ? 'Chưa có ngày'
+                          : DateTimeFormatter.formatDate(date),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                ),
+              Card(
+                child: ExpansionTile(
+                  key: PageStorageKey(item.attendanceId),
+                  leading: Icon(
+                    item.isValid == true
+                        ? Icons.verified_outlined
+                        : Icons.info_outline,
+                    color: item.isValid == true
+                        ? UniYouthTheme.success
+                        : _kBlue,
+                  ),
+                  title: Text(item.eventName ?? 'Sự kiện'),
+                  subtitle: Text(
+                    item.isValid == true ? 'Hợp lệ' : 'Không hợp lệ',
+                  ),
+                  children: [_buildAttendanceCard(item)],
+                ),
+              ),
+            ],
+          );
         },
       ),
     );
@@ -202,10 +253,16 @@ class _AttendanceHistoryPageState extends ConsumerState<AttendanceHistoryPage> {
     required int totalCount,
     required int validCount,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+    return Container(
+      margin: const EdgeInsets.only(top: 8, bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: UniYouthTheme.skySurface,
+        borderRadius: BorderRadius.circular(18),
+      ),
       child: Wrap(
-        spacing: 8,
+        spacing: 22,
+        runSpacing: 8,
         children: [
           _Chip(
             label: '$totalCount lượt',
@@ -213,9 +270,9 @@ class _AttendanceHistoryPageState extends ConsumerState<AttendanceHistoryPage> {
             color: _kBlue,
           ),
           _Chip(
-            label: '$validCount hợp lệ',
+            label: '$validCount hợp lệ đã tải',
             icon: Icons.verified_rounded,
-            color: const Color(0xFF2E7D32),
+            color: UniYouthTheme.success,
           ),
         ],
       ),
@@ -225,7 +282,7 @@ class _AttendanceHistoryPageState extends ConsumerState<AttendanceHistoryPage> {
   Widget _buildAttendanceCard(AttendanceHistoryItem item) {
     final isValid = item.isValid ?? false;
     final validColor = isValid
-        ? const Color(0xFF2E7D32)
+        ? UniYouthTheme.success
         : const Color(0xFFE65100);
     final validBg = isValid ? const Color(0xFFE8F5E9) : const Color(0xFFFFF3E0);
 
@@ -358,6 +415,10 @@ class _AttendanceHistoryPageState extends ConsumerState<AttendanceHistoryPage> {
                       ),
                   ],
                 ),
+                TextButton(
+                  onPressed: () => _openCorrections(item),
+                  child: const Text('Yêu cầu điều chỉnh'),
+                ),
                 // Invalid reason
                 if (!isValid &&
                     (item.invalidReason ?? '').trim().isNotEmpty) ...[
@@ -375,7 +436,7 @@ class _AttendanceHistoryPageState extends ConsumerState<AttendanceHistoryPage> {
                       item.invalidReason!,
                       style: const TextStyle(
                         fontSize: 11,
-                        color: Color(0xFFC62828),
+                        color: UniYouthTheme.danger,
                       ),
                     ),
                   ),
@@ -421,4 +482,3 @@ class _Chip extends StatelessWidget {
     );
   }
 }
-

@@ -1,0 +1,27 @@
+@model int
+@{
+    var title = Model switch
+    {
+        404 => "Không tìm thấy trang",
+        403 => "Truy cập bị từ chối",
+        401 => "Cần đăng nhập",
+        >= 500 => "Không thể tải trang",
+        _ => "Không thể xử lý yêu cầu"
+    };
+    Layout = "_AuthStatusLayout";
+    ViewData["Title"] = title;
+}
+
+<main class="auth-status-container">
+    <section class="auth-status-card" aria-labelledby="pageErrorTitle">
+        <div class="auth-status-icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
+        <div class="auth-status-code">@Model</div>
+        <h1 id="pageErrorTitle" class="auth-status-title">@title</h1>
+        <p class="auth-status-message">
+            @(Model == 404 ? "Kiểm tra địa chỉ hoặc quay về trang tổng quan." : "Hãy quay về trang tổng quan và thử lại.")
+        </p>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-primary auth-status-button">
+            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Về tổng quan
+        </a>
+    </section>
+</main>

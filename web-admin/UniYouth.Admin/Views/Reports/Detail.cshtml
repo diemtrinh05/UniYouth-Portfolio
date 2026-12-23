@@ -1,4 +1,4 @@
-﻿@model UniYouth.Admin.Models.ViewModels.Reports.EventAttendanceReportViewModel
+@model UniYouth.Admin.Models.ViewModels.Reports.EventAttendanceReportViewModel
 @{
     ViewData["Title"] = $"Chi tiết báo cáo - {Model.EventName}";
     ViewData["PageIcon"] = "bi bi-bar-chart-fill";
@@ -32,7 +32,15 @@
 <partial name="_Alerts" />
 
 @* Thông tin sự kiện *@
-<div class="card mb-4 uy-section-card">
+<nav class="uy-task-nav" aria-label="Báo cáo sự kiện">
+    <a href="#report-event"><i class="bi bi-calendar-event" aria-hidden="true"></i>Sự kiện</a>
+    <a href="#report-metrics"><i class="bi bi-bar-chart" aria-hidden="true"></i>Chỉ số điểm danh</a>
+    <a href="#report-participation"><i class="bi bi-pie-chart" aria-hidden="true"></i>Tỷ lệ và đánh giá</a>
+    <a href="#report-breakdown"><i class="bi bi-list-check" aria-hidden="true"></i>Phân tích chi tiết</a>
+</nav>
+
+<div class="operations-desk operations-desk--report">
+<div id="report-event" tabindex="-1" class="uy-task-section card mb-4 uy-section-card">
     <div class="card-header bg-light uy-section-card-header">
         <h4 class="mb-0 uy-section-card-title">
             <i class="bi bi-calendar-event me-2"></i>@Model.EventName
@@ -68,7 +76,7 @@
 </div>
 
 @* Thẻ thống kê *@
-<div class="row g-3 mb-4">
+<div id="report-metrics" tabindex="-1" class="uy-task-section row g-3 mb-4">
     <div class="col-md-3">
         @{
             var registrationsMetricViewData = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
@@ -124,7 +132,7 @@
 </div>
 
 @* Phân tích tỷ lệ tham gia *@
-<div class="card mb-4 uy-section-card">
+<div id="report-participation" tabindex="-1" class="uy-task-section card mb-4 uy-section-card">
     <div class="card-header bg-white uy-section-card-header">
         <h5 class="mb-0 uy-section-card-title">
             <i class="bi bi-percent me-2"></i>Phân tích tỷ lệ tham gia
@@ -186,7 +194,7 @@
 </div>
 
 @* Bảng phân tích chi tiết *@
-<div class="card mb-4 uy-section-card">
+<div id="report-breakdown" tabindex="-1" class="uy-task-section card mb-4 uy-section-card">
     <div class="card-header bg-white uy-section-card-header">
         <h5 class="mb-0 uy-section-card-title">
             <i class="bi bi-pie-chart-fill me-2"></i>Phân tích chi tiết
@@ -285,6 +293,8 @@
 </div>
 
 @* Nút thao tác *@
+
+</div>
 <div class="d-flex justify-content-between mb-4" role="group" aria-label="Thao tác cuối báo cáo">
     <a href="@Url.Action("Index")" class="btn btn-outline-secondary" aria-label="Quay lại danh sách báo cáo thống kê">
         <i class="bi bi-arrow-left me-2"></i>Quay lại danh sách

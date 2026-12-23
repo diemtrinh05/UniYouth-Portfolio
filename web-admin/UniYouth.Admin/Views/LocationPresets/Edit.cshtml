@@ -1,4 +1,4 @@
-﻿@model UniYouth.Admin.Models.ViewModels.LocationPresets.UpdateLocationPresetForm
+@model UniYouth.Admin.Models.ViewModels.LocationPresets.UpdateLocationPresetForm
 @{
     ViewData["Title"] = "Cập nhật vị trí định sẵn";
     ViewData["PageIcon"] = "bi bi-geo-alt";
@@ -25,11 +25,13 @@
         <strong class="uy-section-card-title"><i class="bi bi-pencil-square me-2"></i>Thông tin vị trí định sẵn</strong>
     </div>
     <div class="card-body">
-        <form asp-action="Edit" method="post" class="row g-3">
+        <form asp-action="Edit" method="post" class="row g-3" data-workspace-submit>
             @Html.AntiForgeryToken()
             <input type="hidden" asp-for="LocationPresetId" />
             <input type="hidden" name="returnUrl" value="@returnUrl" />
 
+            <div class="operations-location">
+                <section class="operations-location-fields" aria-label="Thông tin địa điểm">
             <div class="col-md-4">
                 <label class="form-label">Tên</label>
                 <input class="form-control" asp-for="Name" />
@@ -58,6 +60,20 @@
                 <div id="gpsStatusEdit" class="form-text text-muted"></div>
             </div>
 
+            <div class="col-md-2">
+                <label class="form-label">Bán kính (m)</label>
+                <input class="form-control" asp-for="RadiusMeters" />
+                <span class="text-danger small" asp-validation-for="RadiusMeters"></span>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" asp-for="IsActive" />
+                    <label class="form-check-label" asp-for="IsActive">Kích hoạt</label>
+                </div>
+            </div>
+
+                </section>
+                <section aria-label="Bản đồ chọn tọa độ">
             <div class="col-12">
                 <button class="btn btn-outline-secondary"
                         type="button"
@@ -90,27 +106,17 @@
                     </div>
                 </div>
             </div>
-            <div class="col-md-2">
-                <label class="form-label">Bán kính (m)</label>
-                <input class="form-control" asp-for="RadiusMeters" />
-                <span class="text-danger small" asp-validation-for="RadiusMeters"></span>
+                </section>
             </div>
-            <div class="col-md-2 d-flex align-items-end">
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" asp-for="IsActive" />
-                    <label class="form-check-label" asp-for="IsActive">Kích hoạt</label>
-                </div>
-            </div>
-
-            <div class="col-12">
-                <button class="btn btn-primary" type="submit" aria-label="Lưu vị trí định sẵn">
-                    <i class="bi bi-save me-1"></i>Lưu
-                </button>
+            <div class="col-12 workspace-form-actions">
                 <a class="btn btn-outline-secondary"
                    href="@(string.IsNullOrWhiteSpace(returnUrl) ? Url.Action("Index") : returnUrl)"
                    aria-label="Hủy chỉnh sửa vị trí định sẵn">
                     Hủy
                 </a>
+                <button class="btn btn-primary" type="submit" aria-label="Lưu vị trí định sẵn">
+                    <i class="bi bi-save me-1"></i>Lưu
+                </button>
             </div>
         </form>
     </div>

@@ -123,6 +123,7 @@ class ProfileTabNavigator extends StatelessWidget {
     super.key,
     required this.coordinator,
     required this.getMyProfileUseCase,
+    this.onLogout,
     required this.getPositionOptionsUseCase,
     required this.updateMyProfileUseCase,
     required this.uploadAvatarUseCase,
@@ -136,6 +137,7 @@ class ProfileTabNavigator extends StatelessWidget {
 
   final AppShellTabNavigationCoordinator coordinator;
   final GetMyProfileUseCase getMyProfileUseCase;
+  final Future<void> Function()? onLogout;
   final GetPositionOptionsUseCase getPositionOptionsUseCase;
   final UpdateMyProfileUseCase updateMyProfileUseCase;
   final UploadAvatarUseCase uploadAvatarUseCase;
@@ -151,6 +153,7 @@ class ProfileTabNavigator extends StatelessWidget {
     return _ShellTabNavigator(
       navigatorKey: coordinator.profileNavigatorKey,
       rootPageBuilder: (_) => ProfileViewPage(
+        onLogout: onLogout,
         getMyProfileUseCase: getMyProfileUseCase,
         uploadAvatarUseCase: uploadAvatarUseCase,
         deleteAvatarUseCase: deleteAvatarUseCase,

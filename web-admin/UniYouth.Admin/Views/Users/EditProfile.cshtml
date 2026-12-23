@@ -1,4 +1,4 @@
-﻿@model UniYouth.Admin.Models.ViewModels.Users.UpdateAdminUserProfileViewModel
+@model UniYouth.Admin.Models.ViewModels.Users.UpdateAdminUserProfileViewModel
 @{
     ViewData["Title"] = "Cập nhật người dùng";
     ViewData["PageIcon"] = "bi bi-pencil-square";
@@ -23,16 +23,18 @@
     </div>
 </div>
 
-<div class="card uy-section-card">
-    <div class="card-header uy-section-card-header">
-        <strong class="uy-section-card-title">ID: @Model.UserId</strong>
+<div class="operations-user-editor">
+    <aside class="operations-user-identity">
+        <i class="bi bi-person-badge" aria-hidden="true"></i>
+        <strong>@Model.FullName</strong>
+        <span>ID @Model.UserId</span>
         @if (!string.IsNullOrWhiteSpace(Model.Code))
         {
             <span class="text-muted ms-2">(@Model.Code)</span>
         }
-    </div>
-    <div class="card-body">
-        <form method="post" asp-action="EditProfile">
+    </aside>
+    <div class="card uy-section-card card-body">
+        <form method="post" asp-action="EditProfile" data-workspace-submit>
             @Html.AntiForgeryToken()
             <input type="hidden" asp-for="UserId" />
             <input type="hidden" asp-for="Code" />

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../../shared/uniyouth_theme.dart';
+
 import '../../../../../core/utils/validators/profile_validators.dart';
 import '../../../../../domain/usecases/profile/get_my_profile_usecase.dart';
 import '../../../../../domain/usecases/profile/get_position_options_usecase.dart';
@@ -10,15 +12,12 @@ import 'state/profile_edit_notifier.dart';
 import 'state/profile_edit_provider.dart';
 import 'state/profile_edit_state.dart';
 
-const _kBlue = Color(0xFF1565C0);
-const _kBlueDark = Color(0xFF0D47A1);
-const _kBlueMid = Color(0xFF1976D2);
-const _kBlueSky = Color(0xFF42A5F5);
-const _kBlueLight = Color(0xFFE3F2FD);
-const _kBg = Color(0xFFF0F7FF);
-const _kTextDark = Color(0xFF0D1B2A);
-const _kTextMid = Color(0xFF546E7A);
-const _kError = Color(0xFFC62828);
+const _kBlue = UniYouthTheme.primary;
+const _kBlueLight = UniYouthTheme.primaryLight;
+const _kBg = UniYouthTheme.canvas;
+const _kTextDark = UniYouthTheme.ink;
+const _kTextMid = UniYouthTheme.muted;
+const _kError = UniYouthTheme.danger;
 
 class ProfileEditPage extends ConsumerStatefulWidget {
   const ProfileEditPage({
@@ -306,90 +305,58 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
 
     return Scaffold(
       backgroundColor: _kBg,
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: FilledButton.icon(
+          onPressed: _isSubmitting || _isLoadingPositions ? null : _submit,
+          icon: _isSubmitting || _isLoadingPositions
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.save_rounded),
+          label: const Text('Lưu thay đổi'),
+        ),
+      ),
       body: Form(
         key: _formKey,
         child: CustomScrollView(
           slivers: [
-            SliverAppBar(
-              expandedHeight: 130,
-              pinned: true,
-              backgroundColor: Colors.white,
-              foregroundColor: _kTextDark,
-              elevation: 0,
-              title: const Text(
-                'Chỉnh sửa hồ sơ',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 18,
-                  color: _kTextDark,
-                ),
-              ),
-              flexibleSpace: LayoutBuilder(
-                builder: (context, constraints) {
-                  const expandedHeight = 130.0;
-                  final topPadding = MediaQuery.of(context).padding.top;
-                  final collapsedHeight = topPadding + kToolbarHeight;
-                  final t =
-                      ((constraints.maxHeight - collapsedHeight) /
-                              (expandedHeight - collapsedHeight))
-                          .clamp(0.0, 1.0);
-
-                  return FlexibleSpaceBar(
-                    collapseMode: CollapseMode.pin,
-                    background: Container(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [_kBlueDark, _kBlueMid],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                      ),
-                      child: SafeArea(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                          child: Align(
-                            alignment: Alignment.bottomLeft,
-                            child: Opacity(
-                              opacity: t,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Chỉnh sửa hồ sơ',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Cập nhật thông tin cá nhân của bạn',
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.75,
-                                      ),
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
+            const SliverAppBar(pinned: true, title: Text('Chỉnh sửa hồ sơ')),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    const _SectionHeader(
+                      icon: Icons.image_rounded,
+                      title: 'Ảnh đại diện',
+                    ),
+                    const SizedBox(height: 12),
+                    _FormCard(
+                      children: [
+                        _StyledField(
+                          controller: _avatarUrlController,
+                          label: 'URL ảnh đại diện',
+                          icon: Icons.link_rounded,
+                          keyboardType: TextInputType.url,
+                          backendErrorText: _avatarUrlBackendError,
+                          onChanged: (_) {
+                            if (_avatarUrlBackendError == null) {
+                              return;
+                            }
+                            ref
+                                .read(_profileEditStateProvider.notifier)
+                                .clearBackendError(
+                                  ProfileEditBackendField.avatarUrl,
+                                );
+                          },
+                          validator: ProfileValidators.validateAvatarUrl,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
                     const _SectionHeader(
                       icon: Icons.person_rounded,
                       title: 'Thông tin cơ bản',
@@ -530,34 +497,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
-                    const _SectionHeader(
-                      icon: Icons.image_rounded,
-                      title: 'Ảnh đại diện',
-                    ),
-                    const SizedBox(height: 12),
-                    _FormCard(
-                      children: [
-                        _StyledField(
-                          controller: _avatarUrlController,
-                          label: 'URL ảnh đại diện',
-                          icon: Icons.link_rounded,
-                          keyboardType: TextInputType.url,
-                          backendErrorText: _avatarUrlBackendError,
-                          onChanged: (_) {
-                            if (_avatarUrlBackendError == null) {
-                              return;
-                            }
-                            ref
-                                .read(_profileEditStateProvider.notifier)
-                                .clearBackendError(
-                                  ProfileEditBackendField.avatarUrl,
-                                );
-                          },
-                          validator: ProfileValidators.validateAvatarUrl,
-                        ),
-                      ],
-                    ),
+
                     if (_submitMessage != null) ...[
                       const SizedBox(height: 16),
                       Container(
@@ -590,69 +530,6 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 24),
-                    GestureDetector(
-                      onTap: _isSubmitting || _isLoadingPositions
-                          ? null
-                          : _submit,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        decoration: BoxDecoration(
-                          gradient: (_isSubmitting || _isLoadingPositions)
-                              ? null
-                              : const LinearGradient(
-                                  colors: [_kBlue, _kBlueSky],
-                                  begin: Alignment.centerLeft,
-                                  end: Alignment.centerRight,
-                                ),
-                          color: (_isSubmitting || _isLoadingPositions)
-                              ? _kBlueLight
-                              : null,
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: (_isSubmitting || _isLoadingPositions)
-                              ? null
-                              : [
-                                  BoxShadow(
-                                    color: _kBlue.withValues(alpha: 0.35),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 6),
-                                  ),
-                                ],
-                        ),
-                        child: Center(
-                          child: (_isSubmitting || _isLoadingPositions)
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: _kBlue,
-                                  ),
-                                )
-                              : const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.save_rounded,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'Lưu thay đổi',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -916,23 +793,28 @@ class _GenderPicker extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
-              const Icon(Icons.wc_rounded, size: 19, color: _kBlue),
-              const SizedBox(width: 12),
-              const Text(
+              Icon(Icons.wc_rounded, size: 19, color: _kBlue),
+              SizedBox(width: 12),
+              Text(
                 'Giới tính',
                 style: TextStyle(fontSize: 13, color: _kTextMid),
               ),
-              const Spacer(),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
               _GenderOption(
                 label: 'Nam',
                 icon: Icons.male_rounded,
                 selected: value == true,
-                color: const Color(0xFF1565C0),
+                color: UniYouthTheme.primary,
                 onTap: () => onChanged(value == true ? null : true),
               ),
-              const SizedBox(width: 8),
               _GenderOption(
                 label: 'Nữ',
                 icon: Icons.female_rounded,

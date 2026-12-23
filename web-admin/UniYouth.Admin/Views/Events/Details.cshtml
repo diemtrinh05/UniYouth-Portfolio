@@ -1,4 +1,4 @@
-﻿@model UniYouth.Admin.Models.ViewModels.Events.EventDetailViewModel
+@model UniYouth.Admin.Models.ViewModels.Events.EventDetailViewModel
 @{
     ViewData["Title"] = Model.EventName;
     ViewData["PageIcon"] = "bi bi-calendar-event";
@@ -7,7 +7,7 @@
 
 <div class="d-sm-flex align-items-start justify-content-between gap-3 events-detail-header">
     <partial name="UI/_PageHeader" />
-    <div class="events-detail-actions">
+    <div class="events-detail-actions" role="group" aria-label="Thao tác với sự kiện">
         <a asp-action="Edit" asp-route-id="@Model.EventId" class="btn btn-outline-primary me-2" aria-label="Chỉnh sửa sự kiện @Model.EventName">
             <i class="bi bi-pencil me-1"></i>Chỉnh sửa
         </a>
@@ -34,10 +34,16 @@
 
 <partial name="_Alerts" />
 
-<div class="row">
+<nav class="uy-task-nav" aria-label="Quản lý sự kiện">
+    <a href="#event-overview"><i class="bi bi-calendar-event" aria-hidden="true"></i>Thông tin sự kiện</a>
+    <a href="#event-operations"><i class="bi bi-grid" aria-hidden="true"></i>Tác vụ sự kiện</a>
+    <a href="#event-summary"><i class="bi bi-bar-chart" aria-hidden="true"></i>Tổng quan</a>
+</nav>
+
+<div class="row operations-event-brief">
     <!-- Main Info Card -->
     <div class="col-lg-8 mb-4">
-        <div class="card mb-4 uy-section-card">
+        <div id="event-overview" tabindex="-1" class="uy-task-section card mb-4 uy-section-card">
             <div class="card-header py-3 d-flex justify-content-between align-items-center uy-section-card-header">
                 <h6 class="m-0 uy-section-card-title">Thông tin sự kiện</h6>
                 <span class="badge @Model.StatusBadgeClass">@Model.StatusName</span>
@@ -193,9 +199,9 @@
     </div>
 
     <!-- Sidebar - Quick Actions -->
-    <div class="col-lg-4">
+    <div class="col-lg-4 operations-event-actions">
         <!-- Quick Links Card -->
-        <div class="card mb-4 uy-section-card">
+        <div id="event-operations" tabindex="-1" class="uy-task-section card mb-4 uy-section-card">
             <div class="card-header py-3 uy-section-card-header">
                 <h6 class="m-0 uy-section-card-title">Quản lý sự kiện</h6>
             </div>
@@ -245,7 +251,7 @@
         </div>
 
         <!-- Event Info Summary -->
-        <div class="card uy-section-card">
+        <div id="event-summary" tabindex="-1" class="uy-task-section card uy-section-card">
             <div class="card-header py-3 uy-section-card-header">
                 <h6 class="m-0 uy-section-card-title">Thông tin tổng quan</h6>
             </div>

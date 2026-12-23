@@ -12,8 +12,11 @@ void main() {
   testWidgets('keeps tab state when switching tabs in app shell', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final coordinator = AppShellTabNavigationCoordinator();
     final apiConfigService = await createTestApiConfigService();
+    var scanCalls = 0;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -29,13 +32,21 @@ void main() {
             eventsTab: const _StaticTab(title: 'EVENTS_TAB'),
             pointsTab: const _StaticTab(title: 'POINTS_TAB'),
             profileTab: const _StaticTab(title: 'PROFILE_TAB'),
-            onQrTap: () {},
+            onQrTap: () => scanCalls++,
           ),
         ),
       ),
     );
 
     expect(find.text('HOME_TAB: 0'), findsOneWidget);
+    final shell = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    final scan = find.byTooltip('Quét mã điểm danh');
+    expect(
+      tester.getTopLeft(scan).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(find.byWidget(shell.body!)).dy),
+    );
+    await tester.tap(scan);
+    expect(scanCalls, 1);
 
     await tester.tap(find.text('Increment Home'));
     await tester.pump();
@@ -84,34 +95,72 @@ void main() {
     expect(find.text('HOME_ROOT'), findsOneWidget);
   });
 
-  testWidgets('initialIndex opens the requested tab without provider assertion', (
+  testWidgets('wide navigation keeps the active tab and scanner action', (
     tester,
   ) async {
-    final coordinator = AppShellTabNavigationCoordinator();
-    final apiConfigService = await createTestApiConfigService();
+    tester.view.physicalSize = const Size(1000, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final config = await createTestApiConfigService();
+    var scans = 0;
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          apiConfigServiceProvider.overrideWithValue(apiConfigService),
-        ],
+        overrides: [apiConfigServiceProvider.overrideWithValue(config)],
         child: MaterialApp(
           home: MainNavigationShell(
-            tabNavigationCoordinator: coordinator,
+            tabNavigationCoordinator: AppShellTabNavigationCoordinator(),
             homeTab: const _StaticTab(title: 'HOME_ROOT'),
             eventsTab: const _StaticTab(title: 'EVENTS_ROOT'),
             pointsTab: const _StaticTab(title: 'POINTS_ROOT'),
             profileTab: const _StaticTab(title: 'PROFILE_ROOT'),
-            initialIndex: 2,
-            onQrTap: () {},
+            onQrTap: () => scans++,
           ),
         ),
       ),
     );
 
+    expect(find.byType(NavigationRail), findsOneWidget);
+    await tester.tap(find.text('Điểm số'));
     await tester.pumpAndSettle();
-
+    expect(find.text('POINTS_ROOT'), findsOneWidget);
+    await tester.tap(find.byTooltip('Quét mã điểm danh'));
+    expect(scans, 1);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationRail), findsNothing);
     expect(find.text('POINTS_ROOT'), findsOneWidget);
   });
+
+  testWidgets(
+    'initialIndex opens the requested tab without provider assertion',
+    (tester) async {
+      final coordinator = AppShellTabNavigationCoordinator();
+      final apiConfigService = await createTestApiConfigService();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiConfigServiceProvider.overrideWithValue(apiConfigService),
+          ],
+          child: MaterialApp(
+            home: MainNavigationShell(
+              tabNavigationCoordinator: coordinator,
+              homeTab: const _StaticTab(title: 'HOME_ROOT'),
+              eventsTab: const _StaticTab(title: 'EVENTS_ROOT'),
+              pointsTab: const _StaticTab(title: 'POINTS_ROOT'),
+              profileTab: const _StaticTab(title: 'PROFILE_ROOT'),
+              initialIndex: 2,
+              onQrTap: () {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.text('POINTS_ROOT'), findsOneWidget);
+    },
+  );
 
   testWidgets('nested tab route stays in tab stack across tab switching', (
     tester,
@@ -303,10 +352,7 @@ class _StaticTab extends StatelessWidget {
 }
 
 class _CounterTab extends StatefulWidget {
-  const _CounterTab({
-    required this.title,
-    required this.buttonLabel,
-  });
+  const _CounterTab({required this.title, required this.buttonLabel});
 
   final String title;
   final String buttonLabel;

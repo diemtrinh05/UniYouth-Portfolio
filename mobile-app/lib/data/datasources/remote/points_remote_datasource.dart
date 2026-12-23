@@ -4,10 +4,26 @@ import 'package:dio/dio.dart';
 
 import '../../models/points/points_history_item_model.dart';
 import '../../models/points/points_summary_model.dart';
+import '../../models/points/points_analytics_model.dart';
 import 'base_remote_datasource.dart';
 
 class PointsRemoteDataSource extends BaseRemoteDataSource {
   PointsRemoteDataSource({required Dio dio}) : super(dio);
+
+  Future<PointsAnalyticsModel> getMyPointsAnalytics(int year) async {
+    final response = await runRequest(
+      () => dio.get<dynamic>(
+        '/api/users/me/points/analytics',
+        queryParameters: {'year': year},
+      ),
+    );
+    return PointsAnalyticsModel.fromApiResponse(
+      _asStringDynamicMap(
+        response.data,
+        fallbackMessage: 'Invalid points analytics response.',
+      ),
+    );
+  }
 
   Future<PointsSummaryModel> getMyPointsSummary() async {
     final response = await runRequest(

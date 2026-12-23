@@ -36,7 +36,7 @@
     @* Header và Breadcrumb *@
     <div class="row mb-4">
         <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex flex-wrap gap-3 justify-content-between align-items-start">
                 <div>
                     <h1 class="h2 mb-1">
                         <i class="bi bi-qr-code me-2"></i>QR Codes - @Model.EventName
@@ -68,6 +68,12 @@
     </div>
 
     @* Thống kê Cards *@
+    <nav class="uy-task-nav" aria-label="Mã điểm danh">
+        <a href="#qr-create"><i class="bi bi-plus-circle" aria-hidden="true"></i>Tạo mã</a>
+        <a href="#qr-filter"><i class="bi bi-funnel" aria-hidden="true"></i>Lọc mã</a>
+        <a href="#qr-list"><i class="bi bi-qr-code" aria-hidden="true"></i>Danh sách mã</a>
+    </nav>
+
     <div class="row mb-4">
         <div class="col-md-3">
             <div class="card bg-primary text-white">
@@ -123,11 +129,13 @@
         </div>
     </div>
 
+    <div class="operations-query operations-qr">
+    <aside aria-label="Thiết lập mã điểm danh">
     @* Form Tạo QR Code *@
-    <div class="row mb-4">
+    <div class="row mb-4 operations-qr-tool">
         <div class="col-12">
             <div class="card">
-                <div class="card-header bg-light">
+                <div id="qr-create" tabindex="-1" class="uy-task-section card-header bg-light">
                     <h5 class="mb-0">
                         <i class="bi bi-plus-circle me-2"></i>Tạo QR Code Mới
                     </h5>
@@ -222,10 +230,10 @@
     </div>
 
     @* Bộ lọc QR Codes (tách riêng khỏi phần Tạo) *@
-    <div class="row mb-4">
+    <div class="row mb-4 operations-qr-tool">
         <div class="col-12">
             <div class="card">
-                <div class="card-header bg-white">
+                <div id="qr-filter" tabindex="-1" class="uy-task-section card-header bg-white">
                     <h5 class="mb-0">
                         <i class="bi bi-funnel me-2"></i>Bộ lọc QR Codes
                     </h5>
@@ -337,11 +345,13 @@
         </div>
     </div>
 
+</aside>
+<section aria-label="Mã đã phát hành">
     @* Danh sách QR Codes *@
     <div class="row">
         <div class="col-12">
             <div class="card">
-                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <div id="qr-list" tabindex="-1" class="uy-task-section card-header bg-light d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">
                         <i class="bi bi-list-ul me-2"></i>Danh sách QR Codes (@Model.TotalQrCodes)
                     </h5>
@@ -469,6 +479,8 @@
             </div>
         </div>
     </div>
+</section>
+</div>
 </div>
 
 @* Modal Xác nhận Deactivate *@

@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/legacy.dart';
@@ -27,6 +27,7 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
     required CheckInUseCase checkInUseCase,
     required GetCheckInRequirementsUseCase getCheckInRequirementsUseCase,
     required bool enableFaceVerification,
+    int? expectedEventId,
   }) : _cameraPermissionService = cameraPermissionService,
        _locationPermissionService = locationPermissionService,
        _locationService = locationService,
@@ -34,6 +35,7 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
        _clientDeviceIdService = clientDeviceIdService,
        _checkInUseCase = checkInUseCase,
        _getCheckInRequirementsUseCase = getCheckInRequirementsUseCase,
+       _expectedEventId = expectedEventId,
        super(QrCheckInState(requiresFaceCapture: enableFaceVerification));
 
   static const Duration _scanCooldown = Duration(seconds: 2);
@@ -44,6 +46,7 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
   final CheckInClientDeviceIdService _clientDeviceIdService;
   final CheckInUseCase _checkInUseCase;
   final GetCheckInRequirementsUseCase _getCheckInRequirementsUseCase;
+  final int? _expectedEventId;
 
   Timer? _checkInCooldownTimer;
   DateTime? _lastScanTime;
@@ -53,8 +56,10 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
     final currentState = await _cameraPermissionService.checkPermission();
     var resolvedState = currentState;
     if (currentState != CameraPermissionState.granted) {
+      if (_isDisposed) return;
       resolvedState = await _cameraPermissionService.requestPermission();
     }
+    if (_isDisposed) return;
     _setState(
       state.copyWith(
         cameraPermissionState: resolvedState,
@@ -66,6 +71,7 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
   Future<void> requestCameraPermission() async {
     _setState(state.copyWith(isCheckingCameraPermission: true));
     final permissionState = await _cameraPermissionService.requestPermission();
+    if (_isDisposed) return;
     _setState(
       state.copyWith(
         cameraPermissionState: permissionState,
@@ -94,10 +100,12 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
     _setState(state.copyWith(isHandlingScan: true));
     try {
       _setState(state.copyWith(scannedQrToken: token));
-      await _resolveCheckInRequirements(token);
-      await _captureLocationAtScanTime();
-      return true;
+      if (await _resolveCheckInRequirements(token)) {
+        await _captureLocationAtScanTime();
+      }
+      return !_isDisposed;
     } on AppError catch (error) {
+      if (_isDisposed) return false;
       final mapped = AttendanceErrorMapper.mapCheckInError(error);
       _setState(
         state.copyWith(
@@ -110,6 +118,7 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
       );
       return true;
     } on FormatException catch (_) {
+      if (_isDisposed) return false;
       final presented = ErrorPresenter.presentException(
         operation: 'lấy yêu cầu điểm danh',
       );
@@ -125,25 +134,41 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
       );
       return true;
     } finally {
-      _setState(state.copyWith(isHandlingScan: false));
+      if (!_isDisposed) {
+        _setState(state.copyWith(isHandlingScan: false));
+      }
     }
   }
 
-  Future<void> _resolveCheckInRequirements(String qrToken) async {
+  Future<bool> _resolveCheckInRequirements(String qrToken) async {
     final requirements = await _getCheckInRequirementsUseCase(qrToken: qrToken);
-    _setState(
+    if (_isDisposed) return false;
+    if (_expectedEventId != null && requirements.eventId != _expectedEventId) {
+      _setState(
         state.copyWith(
-          requiresFaceCapture: requirements.enableFaceVerification,
-          isAwaitingFaceCapture: false,
-          clearCapturedFaceEvidence: !requirements.enableFaceVerification,
-          clearFaceCaptureErrorMessage: true,
-          clearErrorSeverity: true,
+          checkInErrorTitle: 'Mã QR thuộc sự kiện khác',
+          checkInErrorMessage: 'Hãy quét mã QR của sự kiện bạn đang mở.',
+          errorSeverity: QrCheckInErrorSeverity.hard,
         ),
       );
+      return false;
+    }
+    _setState(
+      state.copyWith(
+        requiresFaceCapture: requirements.enableFaceVerification,
+        isAwaitingFaceCapture: false,
+        clearCapturedFaceEvidence: !requirements.enableFaceVerification,
+        clearFaceCaptureErrorMessage: true,
+        clearErrorSeverity: true,
+      ),
+    );
+    return true;
   }
 
   Future<void> retryLocationCapture() async {
-    if (!state.hasScannedToken || state.isResolvingLocation) {
+    if (!state.hasScannedToken ||
+        state.isResolvingLocation ||
+        state.errorSeverity == QrCheckInErrorSeverity.hard) {
       return;
     }
     await _captureLocationAtScanTime();
@@ -231,6 +256,7 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
   }
 
   Future<void> _captureLocationAtScanTime() async {
+    if (_isDisposed) return;
     _setState(
       state.copyWith(
         isResolvingLocation: true,
@@ -258,6 +284,7 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
       );
     }
 
+    if (_isDisposed) return;
     _setState(
       state.copyWith(
         isResolvingLocation: false,
@@ -362,6 +389,7 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
     try {
       final deviceInfo = await _deviceInfoService.buildDeviceInfo();
       final clientDeviceId = await _clientDeviceIdService.getClientDeviceId();
+      if (_isDisposed) return;
       final capturedFaceEvidence = state.capturedFaceEvidence;
       final result = await _checkInUseCase(
         qrToken: token,
@@ -390,8 +418,10 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
                     .toList(growable: false),
               ),
       );
+      if (_isDisposed) return;
       _setState(state.copyWith(checkInResult: result));
     } on AppError catch (error) {
+      if (_isDisposed) return;
       if (error.statusCode == 429) {
         _startCheckInCooldown();
         final message = RateLimitPolicy.cooldownMessage(
@@ -416,6 +446,7 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
         ),
       );
     } on FormatException catch (_) {
+      if (_isDisposed) return;
       final presented = ErrorPresenter.presentException(
         operation: 'gửi check-in',
       );
@@ -428,7 +459,9 @@ class QrCheckInNotifier extends StateNotifier<QrCheckInState> {
         ),
       );
     } finally {
-      _setState(state.copyWith(isSubmittingCheckIn: false));
+      if (!_isDisposed) {
+        _setState(state.copyWith(isSubmittingCheckIn: false));
+      }
     }
   }
 
@@ -510,7 +543,3 @@ class _LocationCaptureResult {
   final QrLocationIssueType? issueType;
   final String? message;
 }
-
-
-
-

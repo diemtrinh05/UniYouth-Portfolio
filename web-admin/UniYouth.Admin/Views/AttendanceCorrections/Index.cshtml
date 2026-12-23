@@ -1,0 +1,76 @@
+@model UniYouth.Admin.Controllers.AttendanceCorrectionsController.QueuePage
+@{
+    ViewData["Title"] = "Điều chỉnh điểm danh";
+    string Validity(bool? value) => value is null ? "Chưa xác định" : value.Value ? "Hợp lệ" : "Không hợp lệ";
+    string Status(byte value) => value switch { 1 => "Đã duyệt", 2 => "Từ chối", _ => "Chờ xử lý" };
+}
+<h1 class="h2">Điều chỉnh điểm danh</h1>
+<p class="text-muted">Duyệt sau khi sự kiện đã đóng. Hệ thống lưu kết quả gốc và điều chỉnh điểm hoạt động cùng giao dịch.</p>
+@if (TempData["CorrectionMessage"] is string message)
+{
+    <div class="alert alert-info" role="status">@message</div>
+}
+@if (ViewData["QueueError"] is string error)
+{
+    <div class="alert alert-warning" role="alert">@error</div>
+}
+<form method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+    <div>
+        <label class="form-label" for="correction-status">Trạng thái</label>
+        <select class="form-select" name="status" id="correction-status">
+            <option value="" selected="@(Model.Status is null)">Tất cả</option>
+            <option value="0" selected="@(Model.Status == 0)">Chờ xử lý</option>
+            <option value="1" selected="@(Model.Status == 1)">Đã duyệt</option>
+            <option value="2" selected="@(Model.Status == 2)">Từ chối</option>
+        </select>
+    </div>
+    <button type="submit" class="btn btn-outline-primary">Lọc yêu cầu</button>
+</form>
+@if (Model.Queue is { } queue)
+{
+    @if (queue.Data.Length == 0)
+    {
+        <p class="card card-body">Không có yêu cầu phù hợp.</p>
+    }
+    @foreach (var row in queue.Data)
+    {
+        <article class="card mb-3 p-3" aria-labelledby="correction-@row.Id">
+            <h2 id="correction-@row.Id" class="h5">@row.EventName</h2>
+            <p>@row.MemberName · Lượt #@row.AttendanceId · @row.OriginalTime?.ToString("dd/MM/yyyy HH:mm")</p>
+            <dl class="row mb-2">
+                <dt class="col-sm-4">Trạng thái yêu cầu</dt><dd class="col-sm-8">@Status(row.Status)</dd>
+                <dt class="col-sm-4">Kết quả gốc</dt><dd class="col-sm-8">@Validity(row.OriginalValidity)</dd>
+                @if (!string.IsNullOrWhiteSpace(row.OriginalInvalidReason))
+                {
+                    <dt class="col-sm-4">Lý do kết quả gốc</dt><dd class="col-sm-8">@row.OriginalInvalidReason</dd>
+                }
+                <dt class="col-sm-4">Kết quả đề nghị</dt><dd class="col-sm-8">@Validity(row.RequestedValidity)</dd>
+                <dt class="col-sm-4">Lý do gửi</dt><dd class="col-sm-8 text-break">@row.Reason</dd>
+                @if (row.Status != 0)
+                {
+                    <dt class="col-sm-4">Phản hồi xét duyệt</dt><dd class="col-sm-8 text-break">@row.Response</dd>
+                    <dt class="col-sm-4">Ngày xử lý (UTC)</dt><dd class="col-sm-8">@row.ReviewedAt?.ToString("dd/MM/yyyy HH:mm")</dd>
+                    @if (row.Status == 1)
+                    {
+                        <dt class="col-sm-4">Điểm trước và sau</dt><dd class="col-sm-8">@row.PreviousPoints → @row.UpdatedPoints</dd>
+                    }
+                }
+            </dl>
+            @if (row.Status == 0)
+            {
+                <form asp-action="Review" method="post">
+                    <input type="hidden" name="id" value="@row.Id" />
+                    <label class="form-label" for="reply-@row.Id">Phản hồi xét duyệt</label>
+                    <textarea class="form-control mb-2" id="reply-@row.Id" name="responseText" maxlength="500" required rows="2"></textarea>
+                    <button class="btn btn-primary" name="approve" value="true" disabled="@(row.EventStatus != 3)">Duyệt</button>
+                    <button class="btn btn-outline-secondary" name="approve" value="false">Từ chối</button>
+                </form>
+            }
+        </article>
+    }
+    @if (queue.NextBeforeId.HasValue)
+    {
+        <a class="btn btn-outline-primary" asp-action="Index" asp-route-status="@(Model.Status?.ToString() ?? "")"
+           asp-route-beforeId="@queue.NextBeforeId">Yêu cầu cũ hơn</a>
+    }
+}

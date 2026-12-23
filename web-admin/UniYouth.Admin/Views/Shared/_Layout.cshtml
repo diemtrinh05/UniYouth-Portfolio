@@ -1,5 +1,9 @@
-﻿<!DOCTYPE html>
-<html>
+@{
+    var pageController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var eventWorkspace = pageController is "Attendance" or "QrCodes" or "Registration" or "EventImages" or "EventPoints";
+}
+<!DOCTYPE html>
+<html lang="vi">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -18,43 +22,36 @@
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @RenderSection("Styles", required: false)
+    <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/light-workspace.css" asp-append-version="true" />
 
 </head>
-<body>
+<body class="uy-workspace operations-workspace">
     <a class="uy-skip-link" href="#mainContent">Bỏ qua đến nội dung chính</a>
 
-    <!-- Container chính -->
-    <div class="wrapper">
-        <!-- Menu điều hướng Sidebar -->
-        <!-- Sidebar chứa menu điều hướng chính -->
-        <!-- Sidebar sẽ được cố định ở bên trái màn hình -->
-        <partial name="_Sidebar" />
-        
-        <!-- Vùng nội dung chính -->
-        <div class="main-content">
-            <!-- Thanh điều hướng phía trên -->
-            <!-- Chứa thông tin user, thông báo và nút đăng xuất -->
-            <partial name="_Topbar" />
-            
-            <!-- Container nội dung trang -->
-            <!-- Đây là nơi nội dung của từng trang sẽ được hiển thị -->
-            <main id="mainContent" class="content-wrapper" role="main" tabindex="-1">
-                <div class="container-fluid px-4 py-4">
-                    <!-- RenderBody() sẽ chèn nội dung từ các view riêng lẻ vào đây -->
-                    <!-- Mỗi view (Trang chủ, Events, v.v.) sẽ được render trong phần này -->
-                    @RenderBody()
-                </div>
-            </main>
-            
-            <!-- Footer -->
-            <footer class="footer mt-auto py-3 bg-light border-top">
-                <div class="container-fluid px-4">
-                    <div class="text-center text-muted">
-                        <small>&copy; 2026 UniYouth Admin - Hệ thống quản lý sự kiện</small>
-                    </div>
-                </div>
-            </footer>
-        </div>
+    <header class="operations-masthead">
+        <partial name="_Topbar" />
+    </header>
+
+    <div class="light-layout">
+    <partial name="_OperationsNavigation" />
+    <main id="mainContent" class="operations-main" tabindex="-1">
+        @if (pageController is not null and not "Home")
+        {
+            <nav class="operations-breadcrumb" aria-label="Bạn đang ở">
+                <ol>
+                    <li><a asp-controller="Home" asp-action="Index">Tổng quan</a></li>
+                    @if (eventWorkspace)
+                    {
+                        <li><a asp-controller="Events" asp-action="Index">Sự kiện</a></li>
+                    }
+                    <li aria-current="page">@ViewData["Title"]</li>
+                </ol>
+            </nav>
+        }
+        @RenderBody()
+    </main>
     </div>
 
     <!-- Global Toast Container (dùng chung toàn site cho notification/toast UI) -->

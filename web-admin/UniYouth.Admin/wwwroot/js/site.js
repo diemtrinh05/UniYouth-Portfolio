@@ -1,4 +1,4 @@
-﻿/**
+/**
  * UniYouth Admin - JavaScript Tùy chỉnh
  * Xử lý toggle sidebar, highlight menu đang active và các tương tác UI khác
  */
@@ -6,126 +6,85 @@
 (function () {
     'use strict';
 
-    // ============================================
-    // Toggle Sidebar
-    // ============================================
     const sidebarToggle = document.getElementById('sidebarToggle');
     const sidebarToggleTop = document.getElementById('sidebarToggleTop');
     const sidebar = document.getElementById('sidebar');
     const sidebarToggleDesktop = document.getElementById('sidebarToggleDesktop');
     const mainContent = document.querySelector('.main-content');
+    const mobile = window.matchMedia('(max-width: 767.98px)');
 
-    // Toggle cho Mobile (hiện/ẩn sidebar từ bên trái)
-    if (sidebarToggle) {
-        sidebarToggle.addEventListener('click', function (e) {
-            e.preventDefault();
-            sidebar.classList.toggle('active');
-        });
-    }
-
-    if (sidebarToggleTop) {
-        sidebarToggleTop.addEventListener('click', function (e) {
-            e.preventDefault();
-            sidebar.classList.toggle('active');
-        });
-    }
-
-    // Toggle cho Desktop (thu gọn/mở rộng sidebar)
-    if (sidebarToggleDesktop) {
-        sidebarToggleDesktop.addEventListener('click', function (e) {
-            e.preventDefault();
-
-            // Toggle class 'toggled' cho cả sidebar và main-content
-            sidebar.classList.toggle('toggled');
-            if (mainContent) {
-                mainContent.classList.toggle('toggled');
-            }
-
-            // Lưu trạng thái vào localStorage để duy trì khi reload
-            const isToggled = sidebar.classList.contains('toggled');
-            localStorage.setItem('sidebarToggled', isToggled);
-
-            // Animation mượt cho icon
-            const icon = this.querySelector('i');
-            if (icon) {
-                icon.style.transform = isToggled ? 'rotate(180deg)' : 'rotate(0deg)';
-            }
-        });
-    }
-
-    // Khôi phục trạng thái sidebar từ localStorage khi tải trang
-    function restoreSidebarState() {
-        const isToggled = localStorage.getItem('sidebarToggled') === 'true';
-        if (isToggled) {
-            sidebar.classList.add('toggled');
-            if (mainContent) {
-                mainContent.classList.add('toggled');
-            }
+    function setMobileSidebar(open, returnFocus = false) {
+        sidebar.classList.toggle('active', open);
+        sidebarToggleTop.setAttribute('aria-expanded', String(open));
+        if (open) {
+            sidebar.querySelector('a')?.focus();
+        } else if (returnFocus) {
+            sidebarToggleTop.focus();
         }
     }
 
-    // Gọi hàm khôi phục trạng thái
-    restoreSidebarState();
+    function syncSidebar() {
+        const collapsed = !mobile.matches && localStorage.getItem('sidebarToggled') === 'true';
+        sidebar.classList.toggle('toggled', collapsed);
+        mainContent.classList.toggle('toggled', collapsed);
+        sidebarToggleDesktop.setAttribute('aria-expanded', String(!collapsed));
+        setMobileSidebar(false);
+    }
 
-    // Đóng sidebar khi click ra ngoài trên mobile
-    document.addEventListener('click', function (e) {
-        if (window.innerWidth <= 768) {
-            if (!sidebar.contains(e.target) &&
-                !sidebarToggle?.contains(e.target) &&
-                !sidebarToggleTop?.contains(e.target)) {
-                sidebar.classList.remove('active');
-            }
+    sidebarToggle?.addEventListener('click', () => setMobileSidebar(false, true));
+    sidebarToggleTop?.addEventListener('click', () => {
+        setMobileSidebar(!sidebar.classList.contains('active'));
+    });
+    sidebarToggleDesktop?.addEventListener('click', () => {
+        localStorage.setItem('sidebarToggled', String(!sidebar.classList.contains('toggled')));
+        syncSidebar();
+    });
+    mobile.addEventListener('change', syncSidebar);
+    syncSidebar();
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && sidebar.classList.contains('active')) {
+            setMobileSidebar(false, true);
         }
     });
 
-    // Xử lý resize window - đảm bảo sidebar state phù hợp
-    let resizeTimer;
-    window.addEventListener('resize', function () {
-        clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(function () {
-            if (window.innerWidth <= 768) {
-                // Mobile: đảm bảo toggle state được reset
-                sidebar.classList.remove('toggled');
-                mainContent.classList.remove('toggled');
-            } else {
-                // Desktop: khôi phục state từ localStorage
-                restoreSidebarState();
-            }
-        }, 250);
+    document.addEventListener('click', (event) => {
+        if (sidebar.classList.contains('active') && !sidebar.contains(event.target) &&
+            !sidebarToggleTop.contains(event.target)) {
+            setMobileSidebar(false);
+        }
     });
 
-    // ============================================
-    // Highlight Menu Item Đang Active
-    // ============================================
-    function setActiveMenuItem() {
-        const currentPath = window.location.pathname;
-        const menuLinks = document.querySelectorAll('.sidebar .nav-link');
+    // Long tables retain their native headers and scroll inside the card.
+    document.querySelectorAll('.workspace-content .table-responsive').forEach((region) => {
+        region.classList.add('workspace-table-region');
+        region.tabIndex = 0;
+        region.setAttribute('role', 'region');
+        region.setAttribute('aria-label', region.getAttribute('aria-label') || 'Bảng dữ liệu có thể cuộn');
+    });
 
-        menuLinks.forEach(link => {
-            // Xóa class active khỏi tất cả các link
-            link.classList.remove('active');
-
-            // Lấy thuộc tính href
-            const href = link.getAttribute('href');
-
-            // Kiểm tra nếu đường dẫn hiện tại khớp với link
-            if (href && currentPath.includes(href) && href !== '/') {
-                link.classList.add('active');
+    document.querySelectorAll('form[data-workspace-submit]').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+            if (form.getAttribute('aria-busy') === 'true') {
+                event.preventDefault();
+                return;
             }
-            // Trường hợp đặc biệt cho trang chủ
-            else if (href === '/' && (currentPath === '/' || currentPath === '/Home/Index')) {
-                link.classList.add('active');
-            }
+            window.setTimeout(() => {
+                if (event.defaultPrevented) return;
+                form.setAttribute('aria-busy', 'true');
+                if (event.submitter) event.submitter.disabled = true;
+            }, 0);
         });
-    }
-
-    // Set menu item đang active khi tải trang
-    setActiveMenuItem();
-
+        window.addEventListener('pageshow', () => {
+            if (form.getAttribute('aria-busy') !== 'true') return;
+            form.removeAttribute('aria-busy');
+            form.querySelector('button[type="submit"]')?.removeAttribute('disabled');
+        });
+    });
     // ============================================
     // Cuộn Mượt cho Anchor Links
     // ============================================
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+    document.querySelectorAll('a[href^="#"]:not(.uy-task-nav a, .operations-form-index a)').forEach(anchor => {
         if (anchor.classList.contains('uy-skip-link')) {
             anchor.addEventListener('focus', function () {
                 this.classList.add('uy-skip-link-visible');

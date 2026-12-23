@@ -9,10 +9,87 @@
     <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
 }
 
-<partial name="Partials/_HomeHeader" model="Model" />
-<partial name="Partials/_HomeStatsCards" model="Model" />
-<partial name="Partials/_HomeChartAndActions" model="Model" />
-<partial name="Partials/_HomeRecentEventsTable" model="Model" />
+<header class="operations-dashboard-title">
+    <div>
+        <h1>Điều hành hoạt động</h1>
+        <p><i class="bi bi-calendar3" aria-hidden="true"></i> <span id="currentDate"></span></p>
+    </div>
+    <a class="btn btn-outline-primary" asp-controller="Reports" asp-action="Index"><i class="bi bi-graph-up-arrow me-2" aria-hidden="true"></i>Mở báo cáo</a>
+</header>
+<div class="operations-dashboard">
+    <section aria-label="Tổng quan điểm danh">
+        @if (Model.HasError)
+        {
+            <div class="alert alert-warning" role="status">@(Model.ErrorMessage ?? "Một phần dữ liệu tổng quan chưa tải được.")</div>
+        }
+        else
+        {
+            <dl class="operations-kpis">
+                <div><i class="bi bi-person-check" aria-hidden="true"></i><dt>Điểm danh hợp lệ</dt><dd>@(Model.TotalValidAttendances?.ToString("N0") ?? "—")</dd></div>
+                <div><i class="bi bi-bar-chart" aria-hidden="true"></i><dt>Tỷ lệ tham gia</dt><dd>@(Model.AttendanceRatePercent is int rate ? $"{rate}%" : "—")</dd></div>
+                <div><i class="bi bi-calendar-event" aria-hidden="true"></i><dt>Đang diễn ra</dt><dd>@(Model.OngoingEvents?.ToString("N0") ?? "—")</dd></div>
+            </dl>
+            @if (Model.ChartDataByPeriod.Count > 0)
+            {
+                <partial name="Partials/_HomeChartAndActions" model="Model" />
+            }
+            else
+            {
+                <div class="alert alert-warning" role="status">Chưa tải được thống kê điểm danh.</div>
+            }
+        }
+    </section>
+    <aside aria-label="Theo dõi công việc">
+        <nav class="light-dashboard-actions" aria-label="Thao tác nhanh">
+            <a asp-controller="Events" asp-action="Create"><i class="bi bi-plus-circle" aria-hidden="true"></i>Tạo sự kiện</a>
+            <a asp-controller="Notifications" asp-action="Index"><i class="bi bi-bell" aria-hidden="true"></i>Thông báo</a>
+        </nav>
+        <section class="operations-timeline">
+            <h2>Sự kiện gần đây</h2>
+            @if (Model.RecentEvents.Count == 0)
+            {
+                <p class="mt-3 text-muted">Chưa có sự kiện gần đây.</p>
+            }
+            else
+            {
+                <ol>
+                @foreach (var item in Model.RecentEvents)
+                {
+                    <li>
+                        <time datetime="@item.StartTime.ToString("O")">
+                            <strong>@item.StartTime.ToString("dd")</strong><small>@item.StartTime.ToString("MM/yyyy")</small>
+                        </time>
+                        <div>
+                            <a class="fw-bold" asp-controller="Events" asp-action="Details" asp-route-id="@item.EventId">@item.EventName</a>
+                            <p class="small text-muted">@item.StartTime.ToString("HH:mm") – @item.EndTime.ToString("HH:mm") · @item.LocationName</p>
+                            <p><span class="badge @item.BadgeClass">@(item.StatusName ?? item.Status)</span> <small>@item.ParticipantsDisplay người</small></p>
+                            <div class="event-actions">
+                                <button type="button" class="btn btn-sm btn-outline-secondary"
+                                        data-event-id="@item.EventId" data-event-name="@item.EventName"
+                                        data-home-qr-preview-trigger="true">Xem mã QR</button>
+                                <a class="btn btn-sm btn-link" asp-controller="Events" asp-action="Edit" asp-route-id="@item.EventId">Chỉnh sửa</a>
+                            </div>
+                        </div>
+                    </li>
+                }
+                </ol>
+            }
+            <a asp-controller="Events" asp-action="Index">Mở danh sách sự kiện <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </section>
+        <section class="operations-facts">
+            <h2>Khối lượng quản lý</h2>
+            <dl>
+                <div><dt>Tổng sự kiện</dt><dd>@(Model.TotalEvents?.ToString("N0") ?? "—")</dd></div>
+                <div><dt>Sự kiện nháp</dt><dd>@(Model.DraftEvents?.ToString("N0") ?? "—")</dd></div>
+                @if (ViewBag.IsAdmin == true)
+                {
+                    <div><dt>Tài khoản trong hệ thống</dt><dd>@(Model.TotalUsers?.ToString("N0") ?? "—")</dd></div>
+                }
+            </dl>
+            <a asp-controller="Notifications" asp-action="Index">Hộp thông báo</a>
+        </section>
+    </aside>
+</div>
 <partial name="Partials/_EventQrPreviewModal" />
 
 @section Scripts {

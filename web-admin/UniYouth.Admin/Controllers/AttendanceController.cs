@@ -60,6 +60,7 @@ namespace UniYouth.Admin.Controllers
     [ServiceFilter(typeof(AdminAuthorizeFilter))]
     public class AttendanceController : BaseController
     {
+        private const int OngoingEventStatus = 2;
         private readonly IAttendanceApiService _attendanceService;
         private readonly ILogger<AttendanceController> _logger;
 
@@ -142,6 +143,7 @@ namespace UniYouth.Admin.Controllers
                 var viewModel = new EventAttendanceListViewModel
                 {
                     EventId = eventId,
+                    IsOngoing = eventResult.Data.Status == OngoingEventStatus,
                     EventName = eventResult.Data.EventName ?? "Sự kiện không xác định",
                     Summary = attendancesResult.Success ? attendancesResult.Data?.Summary : null,
                     Pagination = attendancesResult.Success ? attendancesResult.Data?.Attendances : null,
@@ -222,8 +224,45 @@ namespace UniYouth.Admin.Controllers
         }
 
         /// <summary>
-        /// Ánh xạ DTO thống kê sang ViewModel
+        /// Lấy trạng thái và số liệu hiện tại cho bảng giám sát.
         /// </summary>
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> Snapshot(int eventId)
+        {
+            if (eventId <= 0)
+            {
+                return BadRequest();
+            }
+
+            var stats = await _attendanceService.GetAttendanceStatsAsync(eventId);
+            if (!stats.Success || stats.Data is null)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable);
+            }
+
+            // A rolling deployment may still serve the previous stats contract.
+            int? eventStatus = stats.Data.EventStatus;
+            if (eventStatus is null)
+            {
+                var eventResult = await _attendanceService.GetEventDetailAsync(eventId);
+                if (!eventResult.Success || eventResult.Data is null)
+                {
+                    return StatusCode(StatusCodes.Status503ServiceUnavailable);
+                }
+                eventStatus = eventResult.Data.Status;
+            }
+
+            return Json(new
+            {
+                stats.Data.TotalRegistrations,
+                stats.Data.ValidAttendances,
+                stats.Data.InvalidAttendances,
+                stats.Data.AttendanceRate,
+                IsOngoing = eventStatus == OngoingEventStatus
+            });
+        }
+
         private static EventAttendanceStatsViewModel MapToStatsViewModel(EventAttendanceStatsDto dto)
         {
             return new EventAttendanceStatsViewModel

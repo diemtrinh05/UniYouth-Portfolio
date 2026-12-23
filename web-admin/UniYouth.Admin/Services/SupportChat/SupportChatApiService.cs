@@ -94,7 +94,7 @@ namespace UniYouth.Admin.Services.SupportChat
                 AddAuthorizationHeader();
 
                 var response = await _httpClient.GetAsync(
-                    $"/api/support-chat/conversations/{conversationId}/messages?pageNumber={Math.Max(1, pageNumber)}&pageSize={Math.Clamp(pageSize, 1, 100)}");
+                    $"/api/support-chat/conversations/{conversationId}/messages?pageNumber={Math.Max(1, pageNumber)}&pageSize={Math.Clamp(pageSize, 1, 100)}&newestFirst=true");
 
                 return await ReadTypedAsync<SupportMessageDtoPaginatedResultDto>(response, "Không thể tải tin nhắn hỗ trợ.");
             }
@@ -103,6 +103,14 @@ namespace UniYouth.Admin.Services.SupportChat
                 _logger.LogError(ex, "Lỗi khi tải tin nhắn hỗ trợ ConversationID={ConversationId}.", conversationId);
                 return ApiResult<SupportMessageDtoPaginatedResultDto>.FailureResult("Đã xảy ra lỗi khi tải tin nhắn hỗ trợ.");
             }
+        }
+
+        public Task<HttpResponseMessage> DownloadAttachmentAsync(int conversationId, int messageId, CancellationToken cancellationToken)
+        {
+            AddAuthorizationHeader();
+            return _httpClient.GetAsync(
+                $"/api/support-chat/conversations/{conversationId}/messages/{messageId}/attachment",
+                cancellationToken);
         }
 
         public async Task<ApiResult<SupportMessageDto>> SendMessageAsync(int conversationId, SendSupportMessageRequestDto request)

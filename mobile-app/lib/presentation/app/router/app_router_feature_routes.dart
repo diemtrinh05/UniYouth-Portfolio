@@ -57,6 +57,7 @@ extension _AppRouterFeatureRoutes on AppRouter {
         faceCaptureService: CameraAttendanceFaceCaptureService(),
         popOnSuccess: routeArgs.popOnSuccess,
         enableFaceVerification: routeArgs.enableFaceVerification,
+        expectedEventId: routeArgs.expectedEventId,
       ),
     );
   }
@@ -89,6 +90,7 @@ extension _AppRouterFeatureRoutes on AppRouter {
     return _buildProtectedRoute(
       settings: settings,
       protectedPageBuilder: (_) => ProfileViewPage(
+        onLogout: _onLogout,
         getMyProfileUseCase: _getMyProfileUseCase,
         uploadAvatarUseCase: _uploadAvatarUseCase,
         deleteAvatarUseCase: _deleteAvatarUseCase,

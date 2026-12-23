@@ -1,59 +1,39 @@
-﻿@model UniYouth.Admin.Models.ViewModels.Attendance.EventAttendanceListViewModel
+@model UniYouth.Admin.Models.ViewModels.Attendance.EventAttendanceListViewModel
 
-@if (Model.Statistics != null)
-{
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card bg-primary text-white">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="text-white mb-1">Đã Đăng ký</h6>
-                            <h3 class="mb-0">@Model.Statistics.TotalRegistrations</h3>
-                        </div>
-                        <i class="bi bi-people-fill attendance-stat-icon"></i>
-                    </div>
-                </div>
+<section class="card uy-section-card mb-4" aria-labelledby="attendance-monitor-title"
+         data-attendance-monitor="@Url.Action("Snapshot", new { eventId = Model.EventId })"
+         data-ongoing="@(Model.IsOngoing ? "true" : "false")">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+                <h2 class="h5 mb-1" id="attendance-monitor-title">Giám sát điểm danh</h2>
+                <p class="text-muted mb-0">Số liệu toàn sự kiện. Tải lại trang để cập nhật bảng chi tiết theo bộ lọc.</p>
             </div>
+            <button class="btn btn-sm btn-outline-primary" type="button" data-monitor-refresh hidden>
+                <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Cập nhật số liệu
+            </button>
         </div>
-        <div class="col-md-3">
-            <div class="card bg-success text-white">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="text-white mb-1">Điểm danh Hợp lệ</h6>
-                            <h3 class="mb-0">@Model.Statistics.ValidAttendances</h3>
-                        </div>
-                        <i class="bi bi-check-circle-fill attendance-stat-icon"></i>
-                    </div>
-                </div>
+        <dl class="row gy-3 mb-2">
+            <div class="col-6 col-lg-3">
+                <dt class="text-muted">Đang đăng ký</dt>
+                <dd class="h4 mb-0" data-monitor-value="totalRegistrations">@(Model.Statistics?.TotalRegistrations.ToString("N0") ?? "—")</dd>
             </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card bg-danger text-white">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="text-white mb-1">Không Hợp lệ</h6>
-                            <h3 class="mb-0">@Model.Statistics.InvalidAttendances</h3>
-                        </div>
-                        <i class="bi bi-x-circle-fill attendance-stat-icon"></i>
-                    </div>
-                </div>
+            <div class="col-6 col-lg-3">
+                <dt class="text-muted">Đã điểm danh hợp lệ</dt>
+                <dd class="h4 mb-0" data-monitor-value="validAttendances">@(Model.Statistics?.ValidAttendances.ToString("N0") ?? "—")</dd>
             </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card bg-warning text-dark">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="mb-1">Tỷ lệ Điểm danh</h6>
-                            <h3 class="mb-0">@Model.Statistics.AttendanceRate.ToString("N1")%</h3>
-                        </div>
-                        <i class="bi bi-graph-up attendance-stat-icon"></i>
-                    </div>
-                </div>
+            <div class="col-6 col-lg-3">
+                <dt class="text-muted">Lượt không hợp lệ</dt>
+                <dd class="h4 mb-0" data-monitor-value="invalidAttendances">@(Model.Statistics?.InvalidAttendances.ToString("N0") ?? "—")</dd>
             </div>
-        </div>
+            <div class="col-6 col-lg-3">
+                <dt class="text-muted">Tỷ lệ hợp lệ trên đăng ký</dt>
+                <dd class="h4 mb-0" data-monitor-value="attendanceRate">@(Model.Statistics is { } stats ? stats.AttendanceRate.ToString("N1") + "%" : "—")</dd>
+            </div>
+        </dl>
+        <p class="text-muted small mb-0" role="status" data-monitor-status>
+            @(Model.Statistics is null ? "Chưa tải được số liệu." :
+                Model.IsOngoing ? "Sự kiện đang diễn ra." : "Sự kiện hiện không diễn ra.")
+        </p>
     </div>
-}
+</section>

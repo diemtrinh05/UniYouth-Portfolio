@@ -96,7 +96,7 @@ final authSessionLifecycleRepositoryProvider =
     );
 
 final dioProvider = Provider<Dio>(
-  (ref) => AppDio.getSharedInstance(
+  (ref) => AppDio.createAuthenticatedInstance(
     baseUrl: ref.watch(apiBaseUrlProvider),
     tokenProvider: ref.watch(authTokenProvider),
     tryRefreshToken: ref

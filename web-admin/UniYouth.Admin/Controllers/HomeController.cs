@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using System.Globalization;
 using UniYouth.Admin.Models.ViewModels.Home;
+using UniYouth.Admin.Services.AdminUsers;
 using UniYouth.Admin.Services.Events;
 using UniYouth.Admin.Services.QrCodes;
 using UniYouth.Admin.Services.Stats;
@@ -17,17 +18,20 @@ namespace UniYouth.Admin.Controllers
         private readonly IEventApiService _eventApi;
         private readonly IStatsApiService _statsApi;
         private readonly IQrCodesApiService _qrCodesApi;
+        private readonly IAdminUsersApiService _adminUsersApi;
 
         public HomeController(
             ILogger<HomeController> logger,
             IEventApiService eventApi,
             IStatsApiService statsApi,
-            IQrCodesApiService qrCodesApi)
+            IQrCodesApiService qrCodesApi,
+            IAdminUsersApiService adminUsersApi)
         {
             _logger = logger;
             _eventApi = eventApi;
             _statsApi = statsApi;
             _qrCodesApi = qrCodesApi;
+            _adminUsersApi = adminUsersApi;
         }
 
         /// <summary>
@@ -49,33 +53,31 @@ namespace UniYouth.Admin.Controllers
             {
                 // Counters (best-effort)
                 var totalResp = await _eventApi.GetEventsAsync(pageNumber: 1, pageSize: 1);
-                vm.TotalEvents = totalResp?.TotalCount ?? 0;
+                vm.TotalEvents = totalResp?.TotalCount;
 
                 var ongoingResp = await _eventApi.GetEventsAsync(pageNumber: 1, pageSize: 1, status: 2);
-                vm.OngoingEvents = ongoingResp?.TotalCount ?? 0;
+                vm.OngoingEvents = ongoingResp?.TotalCount;
 
                 var draftResp = await _eventApi.GetEventsAsync(pageNumber: 1, pageSize: 1, status: 0);
-                vm.DraftEvents = draftResp?.TotalCount ?? 0;
+                vm.DraftEvents = draftResp?.TotalCount;
+
+                if (IsAdmin)
+                {
+                    var users = await _adminUsersApi.GetUsersAsync(pageSize: 1);
+                    vm.TotalUsers = users.Success ? users.Data?.TotalCount : null;
+                }
 
                 // Attendance stats
                 var stats = await _statsApi.GetAllEventsStatsAsync();
-                if (stats != null && stats.Any())
+                if (stats != null)
                 {
                     var totalRegistrations = stats.Sum(s => s.TotalRegistrations);
                     vm.TotalValidAttendances = stats.Sum(s => s.ValidAttendances);
                     vm.AttendanceRatePercent = totalRegistrations > 0
-                        ? (int)Math.Round(vm.TotalValidAttendances * 100.0 / totalRegistrations)
-                        : 0;
-                    vm.AttendanceRatePercent = Math.Clamp(vm.AttendanceRatePercent, 0, 100);
+                        ? Math.Clamp((int)Math.Round(vm.TotalValidAttendances.Value * 100.0 / totalRegistrations), 0, 100)
+                        : null;
                     vm.ChartDataByPeriod = BuildChartData(stats);
                 }
-
-                // Ongoing events that occur today (best-effort from first page)
-                var today = DateTime.Today;
-                var todayEndExclusive = today.AddDays(1);
-                var ongoingList = await _eventApi.GetEventsAsync(pageNumber: 1, pageSize: 50, status: 2);
-                vm.TodayOngoingEvents = ongoingList?.Items?.Count(e =>
-                    e.StartTime < todayEndExclusive && e.EndTime >= today) ?? 0;
 
                 // Recent events
                 var recentResp = await _eventApi.GetEventsAsync(pageNumber: 1, pageSize: 10);
@@ -115,9 +117,11 @@ namespace UniYouth.Admin.Controllers
         /// Trang hiển thị lỗi chung
         /// </summary>
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-        public IActionResult Error()
+        public IActionResult Error(int? statusCode)
         {
-            return View();
+            var code = statusCode is >= 400 and <= 599 ? statusCode.Value : 500;
+            Response.StatusCode = code;
+            return View(code);
         }
 
         [HttpGet]

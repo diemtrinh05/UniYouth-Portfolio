@@ -9,11 +9,17 @@
 
 <partial name="_Alerts" />
 
-<div class="card uy-section-card mb-4">
+<nav class="uy-task-nav" aria-label="Xác thực điểm danh">
+    <a href="#biometric-filter"><i class="bi bi-funnel" aria-hidden="true"></i>Lọc dữ liệu</a>
+    <a href="#biometric-results"><i class="bi bi-fingerprint" aria-hidden="true"></i>Kết quả xác thực</a>
+</nav>
+
+<div class="operations-desk operations-desk--telemetry">
+<div id="biometric-filter" tabindex="-1" class="uy-task-section card uy-section-card mb-4">
     <div class="card-header uy-section-card-header">
         <h5 class="uy-section-card-title mb-0">Bộ lọc telemetry</h5>
     </div>
-    <div class="card-body">
+    <div class="card-body uy-analysis-filter">
         <form method="get" asp-action="BiometricTelemetry" class="uy-filter-shell">
             <div class="row g-3">
                 <div class="col-md-4">
@@ -146,7 +152,7 @@
     </div>
 </div>
 
-<div class="card uy-section-card">
+<div id="biometric-results" tabindex="-1" class="uy-task-section card uy-section-card">
     <div class="card-header uy-section-card-header d-flex justify-content-between align-items-center">
         <h5 class="uy-section-card-title mb-0">Biometric telemetry gần đây</h5>
         <span class="text-muted small">Tổng: @Model.TotalCount</span>
@@ -268,4 +274,6 @@
             <partial name="UI/_EmptyState" model='new { Icon = "bi bi-inbox", Title = "Chưa có dữ liệu telemetry", Description = "Chưa có dữ liệu biometric telemetry phù hợp với bộ lọc hiện tại." }' />
         }
     </div>
+</div>
+
 </div>

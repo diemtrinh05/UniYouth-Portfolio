@@ -1,8 +1,11 @@
-﻿import 'package:dio/dio.dart';
+import 'package:dio/dio.dart';
 
+import '../../error/app_error.dart';
+import '../../error/app_error_type.dart';
 import '../auth_token_provider.dart';
 
 const _authorizationHeader = 'Authorization';
+const _sessionVersionKey = 'authSessionVersion';
 
 class AuthInterceptor extends Interceptor {
   AuthInterceptor({
@@ -20,20 +23,28 @@ class AuthInterceptor extends Interceptor {
   final Future<bool> Function()? _tryRefreshToken;
   final Future<void> Function()? _onUnauthorized;
   Future<bool>? _refreshInFlight;
+  int? _refreshVersion;
 
   @override
   Future<void> onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    if (_isAnonymousPasswordRecoveryRequest(options) ||
+    if (_isAnonymousRequest(options) ||
         options.extra['skipAuthorization'] == true) {
       options.headers.remove(_authorizationHeader);
       handler.next(options);
       return;
     }
 
+    options.extra[_sessionVersionKey] ??= _tokenProvider.sessionVersion;
     final accessToken = await _tokenProvider.getAccessToken();
+    if (options.extra[_sessionVersionKey] != _tokenProvider.sessionVersion) {
+      handler.reject(
+        DioException(requestOptions: options, type: DioExceptionType.cancel),
+      );
+      return;
+    }
     final hasToken = accessToken != null && accessToken.trim().isNotEmpty;
     final hasAuthorizationHeader = options.headers.containsKey(
       _authorizationHeader,
@@ -53,15 +64,62 @@ class AuthInterceptor extends Interceptor {
   ) async {
     final statusCode = err.response?.statusCode;
     if (statusCode == 401 && _shouldHandleUnauthorized(err.requestOptions)) {
-      final refreshed = await _refreshAccessTokenIfNeeded();
-      if (refreshed) {
-        try {
+      final version = err.requestOptions.extra[_sessionVersionKey];
+      if (version != _tokenProvider.sessionVersion) {
+        handler.next(err);
+        return;
+      }
+      try {
+        final sent = err.requestOptions.headers[_authorizationHeader];
+        final current = await _tokenProvider.getAccessToken();
+        if (version != _tokenProvider.sessionVersion) {
+          handler.next(err);
+          return;
+        }
+        final alreadyRefreshed =
+            current != null && current.isNotEmpty && sent != 'Bearer $current';
+        final refreshed =
+            alreadyRefreshed ||
+            await _refreshAccessTokenIfNeeded(version as int);
+        if (version != _tokenProvider.sessionVersion) {
+          handler.next(err);
+          return;
+        }
+        if (refreshed && err.requestOptions.data is! Stream) {
           final retriedResponse = await _retryRequest(err.requestOptions);
           handler.resolve(retriedResponse);
           return;
-        } on DioException catch (_) {}
+        }
+        if (!refreshed) await _onUnauthorized?.call();
+      } on DioException catch (retryError) {
+        if (retryError.response?.statusCode == 401 &&
+            version == _tokenProvider.sessionVersion) {
+          try {
+            await _onUnauthorized?.call();
+          } catch (_) {
+            // The original request must still complete if local cleanup fails.
+          }
+        }
+        handler.next(retryError);
+        return;
+      } on AppError catch (refreshError) {
+        handler.next(
+          err.copyWith(error: refreshError, message: refreshError.message),
+        );
+        return;
+      } catch (_) {
+        // A failed refresh transport or storage operation must not leave the
+        // original request pending indefinitely.
+        handler.next(
+          err.copyWith(
+            error: const AppError(
+              type: AppErrorType.unknown,
+              message: 'Không thể làm mới phiên đăng nhập. Vui lòng thử lại.',
+            ),
+          ),
+        );
+        return;
       }
-      await _onUnauthorized?.call();
     }
     handler.next(err);
   }
@@ -71,40 +129,36 @@ class AuthInterceptor extends Interceptor {
       return false;
     }
 
-    final hasAuthorizationHeader = options.headers.containsKey(
-      _authorizationHeader,
-    );
-    if (!hasAuthorizationHeader) {
-      return false;
-    }
-
-    if (_isAnonymousPasswordRecoveryRequest(options) ||
-        options.path.toLowerCase().endsWith('/api/auth/login')) {
+    if (_isAnonymousRequest(options) ||
+        options.extra['skipAuthorization'] == true) {
       return false;
     }
 
     return true;
   }
 
-  bool _isAnonymousPasswordRecoveryRequest(RequestOptions options) {
-    final normalizedPath = options.path.toLowerCase();
-    return normalizedPath.endsWith('/api/auth/forgot-password') ||
+  bool _isAnonymousRequest(RequestOptions options) {
+    final normalizedPath = options.uri.path.toLowerCase();
+    return normalizedPath.endsWith('/api/auth/login') ||
+        normalizedPath.endsWith('/health') ||
+        normalizedPath.endsWith('/api/auth/forgot-password') ||
         normalizedPath.endsWith('/api/auth/verify-reset-otp') ||
         normalizedPath.endsWith('/api/auth/reset-password') ||
         normalizedPath.endsWith('/api/auth/refresh') ||
         normalizedPath.endsWith('/api/auth/revoke');
   }
 
-  Future<bool> _refreshAccessTokenIfNeeded() async {
+  Future<bool> _refreshAccessTokenIfNeeded(int version) async {
     if (_tryRefreshToken == null) {
       return false;
     }
 
-    if (_refreshInFlight != null) {
+    if (_refreshInFlight != null && _refreshVersion == version) {
       return _refreshInFlight!;
     }
 
     final future = _tryRefreshToken();
+    _refreshVersion = version;
     _refreshInFlight = future;
     try {
       return await future;
@@ -117,7 +171,10 @@ class AuthInterceptor extends Interceptor {
 
   Future<Response<dynamic>> _retryRequest(RequestOptions requestOptions) async {
     final accessToken = await _tokenProvider.getAccessToken();
-    if (accessToken == null || accessToken.trim().isEmpty) {
+    if (accessToken == null ||
+        accessToken.trim().isEmpty ||
+        requestOptions.extra[_sessionVersionKey] !=
+            _tokenProvider.sessionVersion) {
       throw DioException(
         requestOptions: requestOptions,
         error: 'Missing refreshed access token.',
@@ -132,6 +189,9 @@ class AuthInterceptor extends Interceptor {
     final nextOptions = requestOptions.copyWith(
       headers: nextHeaders,
       extra: nextExtra,
+      data: requestOptions.data is FormData
+          ? (requestOptions.data as FormData).clone()
+          : requestOptions.data,
     );
 
     return _dioProvider().fetch<dynamic>(nextOptions);

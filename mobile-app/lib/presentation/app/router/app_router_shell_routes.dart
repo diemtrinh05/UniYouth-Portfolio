@@ -16,6 +16,7 @@ extension _AppRouterShellRoutes on AppRouter {
             onLogout: _onLogout,
             getMyProfileUseCase: _getMyProfileUseCase,
             getHomeEventPreviewUseCase: _getHomeEventPreviewUseCase,
+            getMyHistoryUseCase: _getMyHistoryUseCase,
           ),
           eventsTab: EventsTabNavigator(
             coordinator: _tabNavigationCoordinator,
@@ -33,6 +34,7 @@ extension _AppRouterShellRoutes on AppRouter {
             getPointsHistoryUseCase: _getPointsHistoryUseCase,
           ),
           profileTab: ProfileTabNavigator(
+            onLogout: _onLogout,
             coordinator: _tabNavigationCoordinator,
             getMyProfileUseCase: _getMyProfileUseCase,
             getPositionOptionsUseCase: _getPositionOptionsUseCase,
@@ -48,7 +50,7 @@ extension _AppRouterShellRoutes on AppRouter {
           ),
           initialIndex: shellRequest.initialTab.index,
           onQrTap: () {
-            Navigator.of(context).pushNamed(AppRoutes.attendanceQrScan);
+            Navigator.of(context).pushNamed(AppRoutes.attendanceMethods);
           },
         ),
       ),

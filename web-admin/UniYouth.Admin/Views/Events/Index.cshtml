@@ -1,4 +1,4 @@
-﻿@model UniYouth.Admin.Models.ViewModels.Events.EventListViewModel
+@model UniYouth.Admin.Models.ViewModels.Events.EventListViewModel
 @{
     ViewData["Title"] = "Quản lý Sự kiện";
     ViewData["PageIcon"] = "bi bi-calendar-check";
@@ -51,12 +51,12 @@
 <partial name="_Alerts" />
 
 <!-- Filter Card -->
-<div class="card mb-4 uy-section-card">
-    <div class="card-header py-3 uy-section-card-header">
-        <h6 class="m-0 uy-section-card-title">
-            <i class="bi bi-funnel me-2"></i>Bộ lọc
-        </h6>
-    </div>
+<div class="operations-query operations-query--calendar">
+    <aside aria-label="Bộ lọc">
+<details class="card mb-4 uy-section-card workspace-filter" open>
+    <summary class="card-header uy-section-card-header">
+        <i class="bi bi-funnel" aria-hidden="true"></i> Bộ lọc
+    </summary>
     <div class="card-body">
         <form method="get" asp-action="Index" id="filterForm" class="uy-filter-shell">
             <input type="hidden" name="instituteId" value="@ViewBag.InstituteId" />
@@ -155,7 +155,9 @@
             </div>
         </form>
     </div>
-</div>
+</details>
+</aside>
+<section class="operations-query-results" aria-label="Kết quả">
 
 <!-- Events List Card -->
 <div class="card mb-4 uy-section-card">
@@ -411,6 +413,9 @@
             </div>
         }
     </div>
+</div>
+
+</section>
 </div>
 
 <!-- Cancel Modal (quick action from Index) -->

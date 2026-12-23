@@ -6,8 +6,6 @@ import 'bottom_navigation.dart';
 import 'state/navigation_shell_provider.dart';
 import 'tab_navigation_coordinator.dart';
 
-const _kQrFabCyan = Color(0xFF00BCD4);
-
 class MainNavigationShell extends ConsumerStatefulWidget {
   const MainNavigationShell({
     super.key,
@@ -116,7 +114,8 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
   void _onSelectTab(int index) {
     _cancelPendingInitialTabSync();
     final targetTab = navigationShellTabFromIndex(index);
-    final currentTab = _pendingInitialTab ??
+    final currentTab =
+        _pendingInitialTab ??
         ref.read(navigationShellNotifierProvider).selectedTab;
 
     if (currentTab == targetTab) {
@@ -137,6 +136,17 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
     );
     final selectedTab = _pendingInitialTab ?? providerSelectedTab;
     final selectedIndex = selectedTab.index;
+    final useRail = MediaQuery.sizeOf(context).width >= 900;
+    final contents = IndexedStack(
+      index: selectedIndex,
+      sizing: StackFit.expand,
+      children: [
+        widget.homeTab,
+        widget.eventsTab,
+        widget.pointsTab,
+        widget.profileTab,
+      ],
+    );
 
     return PopScope(
       canPop: selectedTab == NavigationShellTab.home,
@@ -156,51 +166,48 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
             .selectTab(NavigationShellTab.home);
       },
       child: Scaffold(
-        body: IndexedStack(
-          index: selectedIndex,
+        body: Row(
           children: [
-            widget.homeTab,
-            widget.eventsTab,
-            widget.pointsTab,
-            widget.profileTab,
-          ],
-        ),
-        floatingActionButton: Tooltip(
-          message: 'QR Scan',
-          child: GestureDetector(
-            onTap: widget.onQrTap,
-            child: Container(
-              width: 62,
-              height: 62,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  colors: [_kQrFabCyan, Color(0xFF0097A7)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: _kQrFabCyan.withValues(alpha: 0.45),
-                    blurRadius: 20,
-                    offset: const Offset(0, 6),
+            if (useRail)
+              SafeArea(
+                child: NavigationRail(
+                  selectedIndex: selectedIndex,
+                  onDestinationSelected: _onSelectTab,
+                  labelType: NavigationRailLabelType.all,
+                  leading: IconButton.filled(
+                    tooltip: 'Quét mã điểm danh',
+                    onPressed: widget.onQrTap,
+                    icon: const Icon(Icons.qr_code_scanner_rounded),
                   ),
-                ],
+                  destinations: [
+                    for (final tab in _tabs)
+                      NavigationRailDestination(
+                        icon: Icon(tab.inactiveIcon),
+                        selectedIcon: Icon(tab.activeIcon),
+                        label: Text(tab.label),
+                      ),
+                  ],
+                ),
               ),
-              child: const Icon(
-                Icons.qr_code_scanner_rounded,
-                color: Colors.white,
-                size: 28,
+            Expanded(
+              key: const ValueKey('tab-content'),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: contents,
+                ),
               ),
             ),
-          ),
+          ],
         ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-        bottomNavigationBar: UniYouthBottomNavigation(
-          tabs: _tabs,
-          selectedIndex: selectedIndex,
-          onSelectTab: _onSelectTab,
-        ),
+        bottomNavigationBar: useRail
+            ? null
+            : UniYouthBottomNavigation(
+                tabs: _tabs,
+                selectedIndex: selectedIndex,
+                onSelectTab: _onSelectTab,
+                onScanTap: widget.onQrTap,
+              ),
       ),
     );
   }

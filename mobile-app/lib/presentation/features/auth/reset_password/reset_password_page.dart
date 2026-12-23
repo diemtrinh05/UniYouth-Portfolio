@@ -1,5 +1,9 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../shared/uniyouth_theme.dart';
+
+import '../../../shared/form_viewport.dart';
 
 import '../../../../../domain/usecases/auth/reset_password_usecase.dart';
 import '../../../app/router/app_routes.dart';
@@ -171,7 +175,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage>
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F6FF),
+      backgroundColor: UniYouthTheme.canvas,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -185,7 +189,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage>
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF3B82F6).withValues(alpha: 0.1),
+                  color: UniYouthTheme.primary.withValues(alpha: 0.1),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -194,436 +198,377 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage>
             child: const Icon(
               Icons.arrow_back_ios_new_rounded,
               size: 18,
-              color: Color(0xFF3B82F6),
+              color: UniYouthTheme.primary,
             ),
           ),
         ),
       ),
-      body: Stack(
-        children: [
-          Positioned(
-            top: -60,
-            left: -50,
-            child: Container(
-              width: 220,
-              height: 220,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF8B5CF6).withValues(alpha: 0.1),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 120,
-            left: 20,
-            child: Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF3B82F6).withValues(alpha: 0.12),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -80,
-            right: -60,
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-              ),
-            ),
-          ),
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: SlideTransition(
-                  position: _slideAnimation,
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      body: FormViewport(
+        recoveryStep: 3,
+        child: FadeTransition(
+          opacity: _fadeAnimation,
+          child: SlideTransition(
+            position: _slideAnimation,
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 20),
+                  Center(
+                    child: Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF8B5CF6), UniYouthTheme.primary],
+                        ),
+                        borderRadius: BorderRadius.circular(28),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(
+                              0xFF8B5CF6,
+                            ).withValues(alpha: 0.35),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.shield_rounded,
+                        size: 44,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 36),
+                  const Text(
+                    'Đặt lại\nmật khẩu',
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      color: UniYouthTheme.ink,
+                      height: 1.2,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Nhập mật khẩu mới cho tài khoản của bạn. Mã xác thực đã được xử lý ở bước trước.',
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.5),
+                      fontWeight: FontWeight.w400,
+                      height: 1.6,
+                    ),
+                  ),
+                  const SizedBox(height: 44),
+                  _buildLabel('Mật khẩu mới'),
+                  const SizedBox(height: 8),
+                  _buildTextField(
+                    controller: _newPasswordController,
+                    hintText: 'Tối thiểu 8 ký tự',
+                    prefixIcon: Icons.lock_outline_rounded,
+                    obscureText: resetPasswordState.obscurePassword,
+                    textInputAction: TextInputAction.next,
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        resetPasswordState.obscurePassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: const Color(0xFFBBA0E0),
+                        size: 20,
+                      ),
+                      onPressed: resetPasswordNotifier.toggleObscurePassword,
+                    ),
+                    validator: (value) {
+                      final password = value?.trim() ?? '';
+                      if (password.isEmpty) {
+                        return 'Vui lòng nhập mật khẩu mới';
+                      }
+                      if (password.length < 8) {
+                        return 'Mật khẩu tối thiểu 8 ký tự';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  _buildLabel('Xác nhận mật khẩu mới'),
+                  const SizedBox(height: 8),
+                  _buildTextField(
+                    controller: _confirmPasswordController,
+                    hintText: 'Nhập lại mật khẩu mới',
+                    prefixIcon: Icons.lock_reset_rounded,
+                    obscureText: _obscureConfirmPassword,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) =>
+                        _submit(verificationTicket: verificationTicket),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscureConfirmPassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: const Color(0xFFBBA0E0),
+                        size: 20,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _obscureConfirmPassword = !_obscureConfirmPassword;
+                        });
+                      },
+                    ),
+                    validator: (value) {
+                      final confirmPassword = value?.trim() ?? '';
+                      if (confirmPassword.isEmpty) {
+                        return 'Vui lòng xác nhận mật khẩu mới';
+                      }
+                      if (confirmPassword !=
+                          _newPasswordController.text.trim()) {
+                        return 'Mật khẩu xác nhận không khớp';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF3B82F6).withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFF3B82F6).withValues(alpha: 0.15),
+                      ),
+                    ),
+                    child: Row(
                       children: [
-                        const SizedBox(height: 32),
-                        Center(
-                          child: Container(
-                            width: 88,
-                            height: 88,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [Color(0xFF8B5CF6), Color(0xFF3B82F6)],
-                              ),
-                              borderRadius: BorderRadius.circular(28),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(
-                                    0xFF8B5CF6,
-                                  ).withValues(alpha: 0.35),
-                                  blurRadius: 24,
-                                  offset: const Offset(0, 10),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.shield_rounded,
-                              size: 44,
-                              color: Colors.white,
-                            ),
-                          ),
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: const Color(0xFF3B82F6).withValues(alpha: 0.8),
                         ),
-                        const SizedBox(height: 36),
-                        const Text(
-                          'Đặt lại\nmật khẩu',
-                          style: TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0F172A),
-                            height: 1.2,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Nhập mật khẩu mới cho tài khoản của bạn. Mã xác thực đã được xử lý ở bước trước.',
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: const Color(
-                              0xFF0F172A,
-                            ).withValues(alpha: 0.5),
-                            fontWeight: FontWeight.w400,
-                            height: 1.6,
-                          ),
-                        ),
-                        const SizedBox(height: 44),
-                        _buildLabel('Mật khẩu mới'),
-                        const SizedBox(height: 8),
-                        _buildTextField(
-                          controller: _newPasswordController,
-                          hintText: 'Tối thiểu 8 ký tự',
-                          prefixIcon: Icons.lock_outline_rounded,
-                          obscureText: resetPasswordState.obscurePassword,
-                          textInputAction: TextInputAction.next,
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              resetPasswordState.obscurePassword
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
-                              color: const Color(0xFFBBA0E0),
-                              size: 20,
-                            ),
-                            onPressed:
-                                resetPasswordNotifier.toggleObscurePassword,
-                          ),
-                          validator: (value) {
-                            final password = value?.trim() ?? '';
-                            if (password.isEmpty) {
-                              return 'Vui lòng nhập mật khẩu mới';
-                            }
-                            if (password.length < 8) {
-                              return 'Mật khẩu tối thiểu 8 ký tự';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 20),
-                        _buildLabel('Xác nhận mật khẩu mới'),
-                        const SizedBox(height: 8),
-                        _buildTextField(
-                          controller: _confirmPasswordController,
-                          hintText: 'Nhập lại mật khẩu mới',
-                          prefixIcon: Icons.lock_reset_rounded,
-                          obscureText: _obscureConfirmPassword,
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) =>
-                              _submit(verificationTicket: verificationTicket),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscureConfirmPassword
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
-                              color: const Color(0xFFBBA0E0),
-                              size: 20,
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _obscureConfirmPassword =
-                                    !_obscureConfirmPassword;
-                              });
-                            },
-                          ),
-                          validator: (value) {
-                            final confirmPassword = value?.trim() ?? '';
-                            if (confirmPassword.isEmpty) {
-                              return 'Vui lòng xác nhận mật khẩu mới';
-                            }
-                            if (confirmPassword !=
-                                _newPasswordController.text.trim()) {
-                              return 'Mật khẩu xác nhận không khớp';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 24),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(
-                              0xFF3B82F6,
-                            ).withValues(alpha: 0.06),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Mật khẩu nên có chữ hoa, số và ký tự đặc biệt để bảo mật hơn.',
+                            style: TextStyle(
+                              fontSize: 12,
                               color: const Color(
                                 0xFF3B82F6,
-                              ).withValues(alpha: 0.15),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.info_outline_rounded,
-                                size: 16,
-                                color: const Color(
-                                  0xFF3B82F6,
-                                ).withValues(alpha: 0.8),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Mật khẩu nên có chữ hoa, số và ký tự đặc biệt để bảo mật hơn.',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: const Color(
-                                      0xFF3B82F6,
-                                    ).withValues(alpha: 0.85),
-                                    fontWeight: FontWeight.w500,
-                                    height: 1.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        if (otpFlowState.message != null &&
-                            !resetPasswordState.isSubmitting &&
-                            (resetPasswordState.message == null ||
-                                resetPasswordState.message !=
-                                    otpFlowState.message))
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 16),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEEF4FF),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: const Color(
-                                  0xFF3B82F6,
-                                ).withValues(alpha: 0.18),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.check_circle_outline_rounded,
-                                  color: Color(0xFF1D4ED8),
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    otpFlowState.message!,
-                                    style: const TextStyle(
-                                      color: Color(0xFF1D4ED8),
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        if (resetPasswordState.message != null)
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 16),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
-                            ),
-                            decoration: BoxDecoration(
-                              color: resetPasswordState.isSuccess
-                                  ? const Color(0xFFEDFDF5)
-                                  : const Color(0xFFFFEDED),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: resetPasswordState.isSuccess
-                                    ? const Color(
-                                        0xFF10B981,
-                                      ).withValues(alpha: 0.3)
-                                    : const Color(
-                                        0xFFFF4444,
-                                      ).withValues(alpha: 0.3),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  resetPasswordState.isSuccess
-                                      ? Icons.check_circle_outline_rounded
-                                      : Icons.error_outline_rounded,
-                                  color: resetPasswordState.isSuccess
-                                      ? const Color(0xFF10B981)
-                                      : const Color(0xFFE53935),
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    resetPasswordState.message!,
-                                    style: TextStyle(
-                                      color: resetPasswordState.isSuccess
-                                          ? const Color(0xFF065F46)
-                                          : const Color(0xFFE53935),
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 56,
-                          child: ElevatedButton(
-                            onPressed: resetPasswordState.isSubmitting
-                                ? null
-                                : () => _submit(
-                                    verificationTicket: verificationTicket,
-                                  ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                              shadowColor: Colors.transparent,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              padding: EdgeInsets.zero,
-                            ),
-                            child: Ink(
-                              decoration: BoxDecoration(
-                                gradient: resetPasswordState.isSubmitting
-                                    ? const LinearGradient(
-                                        colors: [
-                                          Color(0xFFCCCCCC),
-                                          Color(0xFFCCCCCC),
-                                        ],
-                                      )
-                                    : const LinearGradient(
-                                        begin: Alignment.centerLeft,
-                                        end: Alignment.centerRight,
-                                        colors: [
-                                          Color(0xFF8B5CF6),
-                                          Color(0xFF3B82F6),
-                                        ],
-                                      ),
-                                borderRadius: BorderRadius.circular(16),
-                                boxShadow: resetPasswordState.isSubmitting
-                                    ? []
-                                    : [
-                                        BoxShadow(
-                                          color: const Color(
-                                            0xFF8B5CF6,
-                                          ).withValues(alpha: 0.4),
-                                          blurRadius: 20,
-                                          offset: const Offset(0, 8),
-                                        ),
-                                      ],
-                              ),
-                              child: Container(
-                                alignment: Alignment.center,
-                                child: resetPasswordState.isSubmitting
-                                    ? const SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.5,
-                                          valueColor:
-                                              AlwaysStoppedAnimation<Color>(
-                                                Colors.white,
-                                              ),
-                                        ),
-                                      )
-                                    : const Text(
-                                        'Đặt lại mật khẩu',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 0.3,
-                                        ),
-                                      ),
-                              ),
+                              ).withValues(alpha: 0.85),
+                              fontWeight: FontWeight.w500,
+                              height: 1.5,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 20),
-                        Center(
-                          child: TextButton(
-                            onPressed: () {
-                              Navigator.of(
-                                context,
-                              ).pushReplacementNamed(AppRoutes.login);
-                            },
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 10,
-                              ),
-                            ),
-                            child: RichText(
-                              text: const TextSpan(
-                                text: 'Nhớ mật khẩu rồi? ',
-                                style: TextStyle(
-                                  color: Color(0xFF94A3B8),
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                                children: [
-                                  TextSpan(
-                                    text: 'Đăng nhập',
-                                    style: TextStyle(
-                                      color: Color(0xFF3B82F6),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 40),
                       ],
                     ),
                   ),
-                ),
+                  const SizedBox(height: 24),
+                  if (otpFlowState.message != null &&
+                      !resetPasswordState.isSubmitting &&
+                      (resetPasswordState.message == null ||
+                          resetPasswordState.message != otpFlowState.message))
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEEF4FF),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(
+                            0xFF3B82F6,
+                          ).withValues(alpha: 0.18),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.check_circle_outline_rounded,
+                            color: UniYouthTheme.primary,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              otpFlowState.message!,
+                              style: const TextStyle(
+                                color: UniYouthTheme.primary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (resetPasswordState.message != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: resetPasswordState.isSuccess
+                            ? const Color(0xFFEDFDF5)
+                            : const Color(0xFFFFEDED),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: resetPasswordState.isSuccess
+                              ? const Color(0xFF10B981).withValues(alpha: 0.3)
+                              : const Color(0xFFFF4444).withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            resetPasswordState.isSuccess
+                                ? Icons.check_circle_outline_rounded
+                                : Icons.error_outline_rounded,
+                            color: resetPasswordState.isSuccess
+                                ? const Color(0xFF10B981)
+                                : UniYouthTheme.danger,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              resetPasswordState.message!,
+                              style: TextStyle(
+                                color: resetPasswordState.isSuccess
+                                    ? const Color(0xFF065F46)
+                                    : UniYouthTheme.danger,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: ElevatedButton(
+                      onPressed: resetPasswordState.isSubmitting
+                          ? null
+                          : () =>
+                                _submit(verificationTicket: verificationTicket),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        padding: EdgeInsets.zero,
+                      ),
+                      child: Ink(
+                        decoration: BoxDecoration(
+                          gradient: resetPasswordState.isSubmitting
+                              ? const LinearGradient(
+                                  colors: [
+                                    Color(0xFFCCCCCC),
+                                    Color(0xFFCCCCCC),
+                                  ],
+                                )
+                              : const LinearGradient(
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                  colors: [
+                                    Color(0xFF8B5CF6),
+                                    UniYouthTheme.primary,
+                                  ],
+                                ),
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: resetPasswordState.isSubmitting
+                              ? []
+                              : [
+                                  BoxShadow(
+                                    color: const Color(
+                                      0xFF8B5CF6,
+                                    ).withValues(alpha: 0.4),
+                                    blurRadius: 20,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                        ),
+                        child: Container(
+                          alignment: Alignment.center,
+                          child: resetPasswordState.isSubmitting
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white,
+                                    ),
+                                  ),
+                                )
+                              : const Text(
+                                  'Đặt lại mật khẩu',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Center(
+                    child: TextButton(
+                      onPressed: () {
+                        Navigator.of(
+                          context,
+                        ).pushReplacementNamed(AppRoutes.login);
+                      },
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                      ),
+                      child: RichText(
+                        text: const TextSpan(
+                          text: 'Nhớ mật khẩu rồi? ',
+                          style: TextStyle(
+                            color: Color(0xFF94A3B8),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w400,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: 'Đăng nhập',
+                              style: TextStyle(
+                                color: UniYouthTheme.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 40),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -634,7 +579,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage>
       style: const TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w700,
-        color: Color(0xFF0F172A),
+        color: UniYouthTheme.ink,
         letterSpacing: 0.3,
       ),
     );
@@ -660,19 +605,19 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage>
       validator: validator,
       style: const TextStyle(
         fontSize: 15,
-        color: Color(0xFF0F172A),
+        color: UniYouthTheme.ink,
         fontWeight: FontWeight.w500,
       ),
       decoration: InputDecoration(
         hintText: hintText,
         hintStyle: TextStyle(
-          color: const Color(0xFF0F172A).withValues(alpha: 0.3),
+          color: UniYouthTheme.ink.withValues(alpha: 0.3),
           fontSize: 14,
           fontWeight: FontWeight.w400,
         ),
         prefixIcon: Padding(
           padding: const EdgeInsets.only(left: 16, right: 12),
-          child: Icon(prefixIcon, color: const Color(0xFF3B82F6), size: 20),
+          child: Icon(prefixIcon, color: UniYouthTheme.primary, size: 20),
         ),
         prefixIconConstraints: const BoxConstraints(),
         suffixIcon: suffixIcon,
@@ -685,30 +630,33 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage>
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(
-            color: const Color(0xFF3B82F6).withValues(alpha: 0.15),
+            color: UniYouthTheme.primary.withValues(alpha: 0.15),
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.1),
+            color: UniYouthTheme.ink.withValues(alpha: 0.1),
           ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF3B82F6), width: 1.8),
+          borderSide: const BorderSide(
+            color: UniYouthTheme.primary,
+            width: 1.8,
+          ),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE53935), width: 1.5),
+          borderSide: const BorderSide(color: UniYouthTheme.danger, width: 1.5),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE53935), width: 1.8),
+          borderSide: const BorderSide(color: UniYouthTheme.danger, width: 1.8),
         ),
         errorStyle: const TextStyle(
           fontSize: 12,
-          color: Color(0xFFE53935),
+          color: UniYouthTheme.danger,
           fontWeight: FontWeight.w500,
         ),
       ),

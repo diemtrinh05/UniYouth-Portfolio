@@ -1,4 +1,4 @@
-﻿@inject IConfiguration Configuration
+@inject IConfiguration Configuration
 
 @{
     var notificationRealtimeEnabled =
@@ -19,22 +19,15 @@
     - Hiển thị thông tin user từ JWT token
 *@
 
-<nav class="topbar navbar navbar-expand navbar-light bg-white border-bottom sticky-top uy-topbar" aria-label="Thanh điều hướng trên">
+<nav class="topbar navbar navbar-expand navbar-light uy-topbar" aria-label="Thanh điều hướng trên">
     <div class="container-fluid">
-        <!-- Toggle Sidebar (Mobile) -->
-        <button type="button" class="btn btn-link d-md-none topbar-icon-button" id="sidebarToggleTop" aria-label="Mở menu">
-            <i class="bi bi-list fs-4"></i>
-        </button>
-
-        <button type="button" class="btn btn-link d-none d-md-block me-3 topbar-icon-button" id="sidebarToggleDesktop" aria-label="Thu gọn menu">
-            <i class="bi bi-list fs-4"></i>
-        </button>
-
-        <!-- Tiêu đề Trang / Breadcrumb -->
-        <!-- Sẽ được set động bởi từng trang thông qua ViewData -->
-        <div class="d-none d-sm-inline-block topbar-title">
-            <h5 class="mb-0 text-gray-800">@ViewData["Title"]</h5>
-        </div>
+        <a class="operations-brand" asp-controller="Home" asp-action="Index">
+            <i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>
+            <span>UniYouth</span>
+        </a>
+        <a class="operations-quick" asp-controller="Events" asp-action="Create">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> <span>Tạo sự kiện</span>
+        </a>
 
         <!-- Navbar phía trên -->
         <ul class="navbar-nav ms-auto">
@@ -97,15 +90,6 @@
                     </a>
                     </div>
                 </div>
-            </li>
-
-            <!-- Dropdown Tin nhắn -->
-            <li class="nav-item dropdown no-arrow mx-1 d-none">
-                <a class="nav-link dropdown-toggle position-relative topbar-icon-link" href="#" id="messagesDropdown"
-                   role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mở menu tin nhắn">
-                    <i class="bi bi-envelope fs-5"></i>
-                    <span class="badge bg-danger badge-counter topbar-badge position-absolute">7</span>
-                </a>
             </li>
 
             <li class="topbar-divider d-none d-sm-block"></li>

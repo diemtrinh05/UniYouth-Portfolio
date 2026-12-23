@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/uniyouth_theme.dart';
+import '../../../shared/uniyouth_motion.dart';
+
 import '../../../../../core/error/attendance_error_mapper.dart';
 import '../../../../../domain/usecases/attendance/check_in_usecase.dart';
 import '../../../app/router/app_routes.dart';
@@ -8,29 +11,28 @@ import '../../../navigation/state/navigation_shell_provider.dart';
 import '../../../shared/formatters/date_time_formatter.dart';
 import '../../../shared/formatters/distance_formatter.dart';
 
-const _kBlue = Color(0xFF1565C0);
+const _kBlue = UniYouthTheme.primary;
 const _kBlueSky = Color(0xFF42A5F5);
-const _kBlueLight = Color(0xFFE3F2FD);
-const _kBg = Color(0xFFF0F7FF);
-const _kTextDark = Color(0xFF0D1B2A);
-const _kTextMid = Color(0xFF546E7A);
-const _kSuccess = Color(0xFF2E7D32);
+const _kBlueLight = UniYouthTheme.primaryLight;
+const _kBg = UniYouthTheme.canvas;
+const _kTextDark = UniYouthTheme.ink;
+const _kTextMid = UniYouthTheme.muted;
+const _kSuccess = UniYouthTheme.success;
 const _kSuccessBg = Color(0xFFE8F5E9);
 const _kWarn = Color(0xFFE65100);
 const _kWarnBg = Color(0xFFFFF3E0);
 
 class AttendanceResultPage extends StatelessWidget {
-  const AttendanceResultPage({super.key, required this.result});
+  const AttendanceResultPage({super.key, required this.result, this.onRetry});
+
+  final VoidCallback? onRetry;
 
   final CheckInResult result;
 
   void _closeToHome(BuildContext context) {
-    ProviderScope.containerOf(
-      context,
-      listen: false,
-    ).read(navigationShellNotifierProvider.notifier).selectTab(
-      NavigationShellTab.home,
-    );
+    ProviderScope.containerOf(context, listen: false)
+        .read(navigationShellNotifierProvider.notifier)
+        .selectTab(NavigationShellTab.home);
 
     final navigator = Navigator.of(context, rootNavigator: true);
     navigator.popUntil(
@@ -38,7 +40,8 @@ class AttendanceResultPage extends StatelessWidget {
     );
   }
 
-  String _formatDistance(double? value) => DistanceFormatter.formatMeters(value);
+  String _formatDistance(double? value) =>
+      DistanceFormatter.formatMeters(value);
 
   String _formatFaceConfidence(double? value) {
     if (value == null) return 'Không có';
@@ -302,6 +305,27 @@ class AttendanceResultPage extends StatelessWidget {
       },
       child: Scaffold(
         backgroundColor: _kBg,
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (!isValid && onRetry != null)
+                FilledButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Quét lại'),
+                ),
+              OutlinedButton.icon(
+                onPressed: () => _closeToHome(context),
+                icon: const Icon(Icons.home_outlined),
+                label: const Text('Về trang chủ'),
+              ),
+            ],
+          ),
+        ),
         body: CustomScrollView(
           slivers: [
             SliverAppBar(
@@ -336,6 +360,24 @@ class AttendanceResultPage extends StatelessWidget {
                       heroSubtitle: heroSubtitle,
                     ),
                     const SizedBox(height: 20),
+                    if (isValid && pointsAwarded != null) ...[
+                      const SizedBox(height: 20),
+                      const _SectionTitle(title: 'Điểm thưởng nhận được'),
+                      const SizedBox(height: 10),
+                      _PointsCard(pointsAwarded: pointsAwarded),
+                    ],
+                    if (!isValid) ...[
+                      const SizedBox(height: 20),
+                      _SectionTitle(
+                        title: invalidMapping?.title ?? 'Lý do không hợp lệ',
+                      ),
+                      const SizedBox(height: 10),
+                      _InvalidCard(
+                        mapping: invalidMapping,
+                        invalidReason: (result.invalidReason ?? '').trim(),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
                     const _SectionTitle(title: 'Thông tin sự kiện'),
                     const SizedBox(height: 10),
                     _InfoCard(
@@ -489,23 +531,6 @@ class AttendanceResultPage extends StatelessWidget {
                         ),
                       ],
                     ],
-                    if (isValid && pointsAwarded != null) ...[
-                      const SizedBox(height: 20),
-                      const _SectionTitle(title: 'Điểm thưởng nhận được'),
-                      const SizedBox(height: 10),
-                      _PointsCard(pointsAwarded: pointsAwarded),
-                    ],
-                    if (!isValid) ...[
-                      const SizedBox(height: 20),
-                      _SectionTitle(
-                        title: invalidMapping?.title ?? 'Lý do không hợp lệ',
-                      ),
-                      const SizedBox(height: 10),
-                      _InvalidCard(
-                        mapping: invalidMapping,
-                        invalidReason: (result.invalidReason ?? '').trim(),
-                      ),
-                    ],
                     if ((result.message ?? '').trim().isNotEmpty) ...[
                       const SizedBox(height: 20),
                       const _SectionTitle(title: 'Thông điệp từ hệ thống'),
@@ -546,50 +571,6 @@ class AttendanceResultPage extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 28),
-                    GestureDetector(
-                      onTap: () => _closeToHome(context),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: isValid
-                                ? [_kSuccess, const Color(0xFF388E3C)]
-                                : [_kWarn, const Color(0xFFBF360C)],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: heroColor.withValues(alpha: 0.35),
-                              blurRadius: 14,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.close_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                            SizedBox(width: 8),
-                            Text(
-                              'Đóng',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -625,55 +606,21 @@ class _HeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: heroBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: heroColor.withValues(alpha: 0.25),
-          width: 1.5,
+    return Material(
+      color: heroBg,
+      borderRadius: BorderRadius.circular(16),
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(16),
+        leading: OutcomeMark(
+          icon: heroIcon,
+          foreground: heroColor,
+          background: Colors.white,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: heroColor.withValues(alpha: 0.15),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: heroColor.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(heroIcon, color: heroColor, size: 38),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            heroTitle,
-            style: TextStyle(
-              color: heroColor,
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            heroSubtitle,
-            style: TextStyle(
-              color: heroColor.withValues(alpha: 0.8),
-              fontSize: 13,
-              height: 1.5,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
+        title: Text(
+          heroTitle,
+          style: TextStyle(color: heroColor, fontWeight: FontWeight.w800),
+        ),
+        subtitle: Text(heroSubtitle),
       ),
     );
   }
@@ -690,14 +637,18 @@ class _PointsCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF0D47A1), Color(0xFF1976D2), Color(0xFF0288D1)],
+          colors: [
+            UniYouthTheme.primaryLight,
+            UniYouthTheme.skySurface,
+            UniYouthTheme.mintSurface,
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: _kBlue.withValues(alpha: 0.4),
+            color: _kBlue.withValues(alpha: 0.10),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -712,7 +663,7 @@ class _PointsCard extends StatelessWidget {
               Text(
                 '+${pointsAwarded.points?.toString() ?? '0'}',
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: _kTextDark,
                   fontSize: 52,
                   fontWeight: FontWeight.w900,
                   height: 1,
@@ -723,7 +674,7 @@ class _PointsCard extends StatelessWidget {
                 child: Text(
                   'điểm',
                   style: TextStyle(
-                    color: Colors.white70,
+                    color: _kTextMid,
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
@@ -756,22 +707,23 @@ class _PointsCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.15),
+                color: Colors.white.withValues(alpha: 0.65),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
                 children: [
                   const Icon(
                     Icons.account_balance_wallet_rounded,
-                    color: Colors.white70,
+                    color: _kTextMid,
                     size: 16,
                   ),
-                  const SizedBox(width: 8),
                   Text(
                     'Tổng điểm hiện tại: ${pointsAwarded.currentTotalPoints}',
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: _kTextDark,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -802,12 +754,12 @@ class _PointInfoChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
+        color: Colors.white.withValues(alpha: 0.65),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         children: [
-          Icon(icon, color: Colors.white70, size: 18),
+          Icon(icon, color: _kTextMid, size: 18),
           const SizedBox(height: 4),
           Text(
             label,
@@ -821,7 +773,7 @@ class _PointInfoChip extends StatelessWidget {
           Text(
             value,
             style: const TextStyle(
-              color: Colors.white,
+              color: _kTextDark,
               fontSize: 12,
               fontWeight: FontWeight.w800,
             ),
@@ -916,12 +868,14 @@ class _SectionTitle extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w900,
-            color: _kTextDark,
+        Flexible(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+              color: _kTextDark,
+            ),
           ),
         ),
       ],
@@ -1015,5 +969,3 @@ class _InfoTile extends StatelessWidget {
     );
   }
 }
-
-

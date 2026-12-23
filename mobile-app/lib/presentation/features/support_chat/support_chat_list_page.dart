@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../shared/loading_rows.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/models/support_chat/support_conversation_model.dart';
 import '../../app/providers/app_provider_graph.dart';
+import '../../shared/error_widgets/app_error_view.dart';
 import '../../app/router/app_routes.dart';
 
 class SupportChatListPage extends ConsumerStatefulWidget {
@@ -222,68 +225,27 @@ class _SupportChatListPageState extends ConsumerState<SupportChatListPage> {
 
   Widget _buildBody(ThemeData theme) {
     if (_isInitialLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (_errorMessage != null && _items.isEmpty) {
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(24),
-        children: <Widget>[
-          const SizedBox(height: 120),
-          Icon(
-            Icons.error_outline_rounded,
-            size: 48,
-            color: theme.colorScheme.error,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Không thể tải yêu cầu hỗ trợ',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _errorMessage!,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: Colors.grey[700],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: FilledButton.icon(
-              onPressed: _loadInitial,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Thử lại'),
-            ),
-          ),
-        ],
-      );
+      return const LoadingRows(label: 'Đang tải hội thoại');
     }
 
     if (_items.isEmpty) {
+      final errorMessage = _errorMessage;
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(24),
-        children: <Widget>[
-          const SizedBox(height: 120),
-          Icon(Icons.support_agent_rounded, size: 56, color: Colors.blue[300]),
-          const SizedBox(height: 12),
-          Text(
-            'Chưa có yêu cầu hỗ trợ',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+        padding: const EdgeInsets.fromLTRB(16, 40, 16, 100),
+        children: [
+          if (errorMessage == null)
+            const AppStatusView(
+              icon: Icons.support_agent_rounded,
+              title: 'Chưa có yêu cầu hỗ trợ',
+              message: 'Chạm Tạo yêu cầu để gửi câu hỏi hoặc phản hồi.',
+            )
+          else
+            AppErrorView(
+              title: 'Không thể tải yêu cầu hỗ trợ',
+              message: errorMessage,
+              onRetry: _loadInitial,
             ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Bạn có thể tạo yêu cầu mới để gửi câu hỏi hoặc phản hồi đến cán bộ hỗ trợ.',
-            textAlign: TextAlign.center,
-          ),
         ],
       );
     }
@@ -300,7 +262,7 @@ class _SupportChatListPageState extends ConsumerState<SupportChatListPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         itemCount: _items.length + (_isLoadingMore ? 1 : 0),
-        separatorBuilder: (context, index) => const SizedBox(height: 12),
+        separatorBuilder: (context, index) => const SizedBox.shrink(),
         itemBuilder: (context, index) {
           if (index >= _items.length) {
             return const Center(
@@ -329,111 +291,43 @@ class _SupportConversationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final statusColor = switch (item.status) {
-      3 => Colors.grey,
-      2 => Colors.blue,
-      _ => Colors.green,
-    };
-    final priorityColor = switch (item.priority) {
-      3 => Colors.red,
-      2 => Colors.orange,
-      _ => Colors.blueGrey,
-    };
-
+    final status = item.statusName.isEmpty
+        ? _statusName(item.status)
+        : item.statusName;
+    final priority = item.priorityName.isEmpty
+        ? _priorityName(item.priority)
+        : item.priorityName;
     return Material(
-      color: theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(18),
-      elevation: 1,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      item.subject,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  if (item.unreadCount > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.red,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '${item.unreadCount}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                ],
+      color: Theme.of(context).colorScheme.surface,
+      child: Column(
+        children: [
+          ListTile(
+            onTap: onTap,
+            leading: Badge(
+              isLabelVisible: item.unreadCount > 0,
+              label: Text(item.unreadCount.toString()),
+              child: Icon(
+                item.status == 3 ? Icons.task_alt : Icons.forum_outlined,
               ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  _Badge(
-                    color: statusColor,
-                    label: item.statusName.isEmpty
-                        ? _statusName(item.status)
-                        : item.statusName,
-                  ),
-                  _Badge(
-                    color: priorityColor,
-                    label: item.priorityName.isEmpty
-                        ? _priorityName(item.priority)
-                        : item.priorityName,
-                  ),
-                ],
-              ),
-              if ((item.lastMessagePreview ?? '').isNotEmpty) ...<Widget>[
-                const SizedBox(height: 10),
-                Text(
-                  item.lastMessagePreview!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: Colors.grey[700],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Icon(
-                    Icons.schedule_rounded,
-                    size: 16,
-                    color: Colors.grey[600],
-                  ),
-                  const SizedBox(width: 6),
+            ),
+            title: Text(item.subject),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('$status · $priority'),
+                if ((item.lastMessagePreview ?? '').isNotEmpty)
                   Text(
-                    _formatDateTime(item.lastMessageAt ?? item.createdDate),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Colors.grey[700],
-                    ),
+                    item.lastMessagePreview!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ],
-              ),
-            ],
+                Text(_formatDateTime(item.lastMessageAt ?? item.createdDate)),
+              ],
+            ),
+            trailing: const Icon(Icons.chevron_right),
           ),
-        ),
+          const Divider(height: 1),
+        ],
       ),
     );
   }
@@ -591,28 +485,6 @@ class _CreateSupportConversationSheetState
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({required this.color, required this.label});
-
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(color: color, fontWeight: FontWeight.w700),
       ),
     );
   }

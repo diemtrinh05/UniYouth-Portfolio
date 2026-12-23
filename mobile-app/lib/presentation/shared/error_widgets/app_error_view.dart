@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../uniyouth_motion.dart';
+
 class AppErrorView extends StatelessWidget {
   const AppErrorView({
     super.key,
@@ -16,30 +18,77 @@ class AppErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return AppStatusView(
+      title: title,
+      message: message,
+      icon: Icons.error_outline_rounded,
+      isError: true,
+      action: onRetry == null
+          ? null
+          : FilledButton.tonal(onPressed: onRetry, child: Text(retryLabel)),
+    );
+  }
+}
+
+class AppStatusView extends StatelessWidget {
+  const AppStatusView({
+    super.key,
+    required this.title,
+    required this.message,
+    required this.icon,
+    this.isError = false,
+    this.action,
+  });
+
+  final String title;
+  final String message;
+  final IconData icon;
+  final bool isError;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = theme.colorScheme;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const Icon(Icons.error_outline, color: Colors.red, size: 30),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Semantics(
+            liveRegion: isError,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OutcomeMark(
+                  key: ValueKey(icon),
+                  foreground: isError ? palette.error : palette.primary,
+                  background: isError
+                      ? palette.errorContainer
+                      : palette.primaryContainer,
+                  icon: icon,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: palette.onSurfaceVariant,
+                  ),
+                ),
+                if (action case final button?) ...[
+                  const SizedBox(height: 14),
+                  button,
+                ],
+              ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.red),
-            ),
-            if (onRetry != null) ...<Widget>[
-              const SizedBox(height: 12),
-              ElevatedButton(onPressed: onRetry, child: Text(retryLabel)),
-            ],
-          ],
+          ),
         ),
       ),
     );

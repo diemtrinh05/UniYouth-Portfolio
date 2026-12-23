@@ -58,7 +58,7 @@
 }
 
 <nav aria-label="Phân trang" class="uy-pagination mt-3">
-    <ul class="pagination pagination-sm justify-content-center mb-0">
+    <ul class="pagination pagination-sm flex-wrap justify-content-center mb-0">
         <li class="page-item @(pageNumber <= 1 ? "disabled" : "")">
             <a class="page-link"
                href="@BuildUrl(Math.Max(1, pageNumber - 1))"

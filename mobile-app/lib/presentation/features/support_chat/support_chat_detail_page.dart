@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models/support_chat/support_conversation_model.dart';
 import '../../../data/models/support_chat/support_message_model.dart';
 import '../../app/providers/app_provider_graph.dart';
+import '../../shared/error_widgets/app_error_view.dart';
 
 class SupportChatDetailPage extends ConsumerStatefulWidget {
   const SupportChatDetailPage({super.key, required this.conversationId});
@@ -19,6 +20,7 @@ class SupportChatDetailPage extends ConsumerStatefulWidget {
 }
 
 class _SupportChatDetailPageState extends ConsumerState<SupportChatDetailPage> {
+  static const _messagePageSize = 50;
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
   final _messages = <SupportMessageModel>[];
@@ -27,6 +29,9 @@ class _SupportChatDetailPageState extends ConsumerState<SupportChatDetailPage> {
   var _isLoading = false;
   var _isSending = false;
   var _isSendingAttachment = false;
+  var _loadingOlder = false;
+  var _hasOlder = false;
+  int? _downloadingMessageId;
   String? _errorMessage;
   StreamSubscription<SupportConversationModel>? _conversationSubscription;
   StreamSubscription<SupportMessageModel>? _messageSubscription;
@@ -94,6 +99,7 @@ class _SupportChatDetailPageState extends ConsumerState<SupportChatDetailPage> {
   }
 
   Future<void> _load() async {
+    if (_isLoading || _loadingOlder) return;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -107,7 +113,7 @@ class _SupportChatDetailPageState extends ConsumerState<SupportChatDetailPage> {
       final page = await repository.getMessages(
         conversationId: widget.conversationId,
         pageNumber: 1,
-        pageSize: 200,
+        pageSize: _messagePageSize,
       );
       await repository.markAsRead(conversationId: widget.conversationId);
 
@@ -118,7 +124,8 @@ class _SupportChatDetailPageState extends ConsumerState<SupportChatDetailPage> {
         _conversation = conversation;
         _messages
           ..clear()
-          ..addAll(page.items);
+          ..addAll(page.items.reversed);
+        _hasOlder = page.hasNextPage;
         _isLoading = false;
       });
       _scrollToBottom();
@@ -130,6 +137,70 @@ class _SupportChatDetailPageState extends ConsumerState<SupportChatDetailPage> {
         _errorMessage = _friendlyError(error);
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _loadOlder() async {
+    if (_loadingOlder || _isLoading || !_hasOlder || _messages.isEmpty) return;
+    setState(() => _loadingOlder = true);
+    try {
+      final page = await ref
+          .read(supportChatRepositoryProvider)
+          .getMessages(
+            conversationId: widget.conversationId,
+            pageNumber: 1,
+            pageSize: _messagePageSize,
+            beforeMessageId: _messages.first.messageId,
+          );
+      if (!mounted) return;
+      final ids = _messages.map((item) => item.messageId).toSet();
+      setState(() {
+        _messages.insertAll(
+          0,
+          page.items.reversed.where(
+            (message) => !ids.contains(message.messageId),
+          ),
+        );
+        _hasOlder = page.hasNextPage;
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không tải được tin cũ. Vui lòng thử lại.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingOlder = false);
+    }
+  }
+
+  Future<void> _downloadAttachment(int messageId) async {
+    if (_downloadingMessageId != null) return;
+    setState(() => _downloadingMessageId = messageId);
+    try {
+      final file = await ref
+          .read(supportChatRepositoryProvider)
+          .downloadAttachment(
+            conversationId: widget.conversationId,
+            messageId: messageId,
+          );
+      if (!mounted) return;
+      await FilePicker.platform.saveFile(
+        fileName: file.fileName,
+        bytes: file.bytes,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không tải được minh chứng. Vui lòng thử lại.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingMessageId = null);
     }
   }
 
@@ -263,11 +334,18 @@ class _SupportChatDetailPageState extends ConsumerState<SupportChatDetailPage> {
       ),
       body: Column(
         children: <Widget>[
-          if (conversation != null) _ConversationHeader(conversation),
+          if (conversation != null)
+            Material(
+              color: theme.colorScheme.surface,
+              child: ExpansionTile(
+                title: const Text('Trạng thái yêu cầu'),
+                children: [_ConversationHeader(conversation)],
+              ),
+            ),
           Expanded(child: _buildMessageArea(theme)),
           if (isClosed)
             const _ClosedConversationBanner()
-          else
+          else if (conversation != null)
             _MessageInputBar(
               controller: _messageController,
               isSending: _isSending,
@@ -285,55 +363,27 @@ class _SupportChatDetailPageState extends ConsumerState<SupportChatDetailPage> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_errorMessage != null && _messages.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(24),
-          children: <Widget>[
-            const SizedBox(height: 120),
-            Icon(
-              Icons.error_outline_rounded,
-              size: 48,
-              color: theme.colorScheme.error,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Không thể tải cuộc trò chuyện',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _errorMessage!,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: Colors.grey[700],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
     if (_messages.isEmpty) {
+      final errorMessage = _errorMessage;
       return RefreshIndicator(
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(24),
-          children: const <Widget>[
-            SizedBox(height: 120),
-            Icon(Icons.chat_bubble_outline_rounded, size: 52),
-            SizedBox(height: 12),
-            Text(
-              'Chưa có tin nhắn',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
+          padding: const EdgeInsets.all(20),
+          children: [
+            if (errorMessage == null)
+              const AppStatusView(
+                icon: Icons.chat_bubble_outline_rounded,
+                title: 'Chưa có tin nhắn',
+                message:
+                    'Tin nhắn mới sẽ được hiển thị trong cuộc trò chuyện này.',
+              )
+            else
+              AppErrorView(
+                title: 'Không thể tải cuộc trò chuyện',
+                message: errorMessage,
+                onRetry: _load,
+              ),
           ],
         ),
       );
@@ -345,10 +395,23 @@ class _SupportChatDetailPageState extends ConsumerState<SupportChatDetailPage> {
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-        itemCount: _messages.length,
+        itemCount: _messages.length + (_hasOlder ? 1 : 0),
         separatorBuilder: (context, index) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
-          return _MessageBubble(message: _messages[index]);
+          if (_hasOlder && index == 0) {
+            return TextButton(
+              onPressed: _loadingOlder || _isLoading ? null : _loadOlder,
+              child: Text(_loadingOlder ? 'Đang tải…' : 'Xem tin cũ hơn'),
+            );
+          }
+          final message = _messages[index - (_hasOlder ? 1 : 0)];
+          return _MessageBubble(
+            message: message,
+            downloadBusy: _downloadingMessageId == message.messageId,
+            onDownload: _downloadingMessageId != null
+                ? null
+                : () => _downloadAttachment(message.messageId),
+          );
         },
       ),
     );
@@ -426,9 +489,15 @@ class _ConversationHeader extends StatelessWidget {
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.message});
+  const _MessageBubble({
+    required this.message,
+    required this.downloadBusy,
+    required this.onDownload,
+  });
 
   final SupportMessageModel message;
+  final bool downloadBusy;
+  final VoidCallback? onDownload;
 
   @override
   Widget build(BuildContext context) {
@@ -485,35 +554,11 @@ class _MessageBubble extends StatelessWidget {
                 ),
                 if ((message.attachmentUrl ?? '').isNotEmpty) ...<Widget>[
                   const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isMine
-                          ? Colors.white.withValues(alpha: .16)
-                          : Colors.blue.withValues(alpha: .08),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Icon(
-                          Icons.attach_file_rounded,
-                          size: 16,
-                          color: textColor,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'File minh chứng',
-                          style: TextStyle(
-                            color: textColor,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
+                  TextButton.icon(
+                    onPressed: onDownload,
+                    style: TextButton.styleFrom(foregroundColor: textColor),
+                    icon: const Icon(Icons.download_outlined, size: 18),
+                    label: Text(downloadBusy ? 'Đang tải…' : 'Tải minh chứng'),
                   ),
                 ],
                 const SizedBox(height: 6),

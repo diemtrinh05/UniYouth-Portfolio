@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../shared/uniyouth_theme.dart';
+
 import '../app/providers/app_provider_graph.dart';
 import '../app/router/app_routes.dart';
 
@@ -13,9 +15,10 @@ class ShellNotificationEntry extends ConsumerWidget {
 
     return GestureDetector(
       onTap: () {
-        Navigator.of(context, rootNavigator: true).pushNamed(
-          AppRoutes.notifications,
-        );
+        Navigator.of(
+          context,
+          rootNavigator: true,
+        ).pushNamed(AppRoutes.notifications);
       },
       child: Stack(
         children: [
@@ -27,7 +30,7 @@ class ShellNotificationEntry extends ConsumerWidget {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF1565C0).withValues(alpha: 0.1),
+                  color: UniYouthTheme.primary.withValues(alpha: 0.1),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
@@ -35,7 +38,7 @@ class ShellNotificationEntry extends ConsumerWidget {
             ),
             child: const Icon(
               Icons.notifications_outlined,
-              color: Color(0xFF0D1B2A),
+              color: UniYouthTheme.ink,
               size: 22,
             ),
           ),
@@ -44,16 +47,10 @@ class ShellNotificationEntry extends ConsumerWidget {
               top: 4,
               right: 4,
               child: Container(
-                constraints: const BoxConstraints(
-                  minWidth: 16,
-                  minHeight: 16,
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 1,
-                ),
+                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE53935),
+                  color: UniYouthTheme.danger,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: Colors.white, width: 1.2),
                 ),

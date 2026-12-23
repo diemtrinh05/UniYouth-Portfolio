@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/uniyouth_theme.dart';
+
 import '../../../../../core/notifications/notification_navigation_handler.dart';
 import '../../../../../domain/repositories/notifications/notification_repository.dart';
 import '../../../app/router/app_routes.dart';
@@ -9,12 +11,12 @@ import '../../../shared/error_widgets/app_error_view.dart';
 import '../state/notification_provider.dart';
 import '../state/notification_state.dart';
 
-const _kBlue = Color(0xFF1565C0);
+const _kBlue = UniYouthTheme.primary;
 const _kBlueSky = Color(0xFF42A5F5);
-const _kBlueLight = Color(0xFFE3F2FD);
-const _kBg = Color(0xFFF0F7FF);
-const _kTextDark = Color(0xFF0D1B2A);
-const _kTextMid = Color(0xFF546E7A);
+const _kBlueLight = UniYouthTheme.primaryLight;
+const _kBg = UniYouthTheme.canvas;
+const _kTextDark = UniYouthTheme.ink;
+const _kTextMid = UniYouthTheme.muted;
 const _kWarning = Color(0xFFF57C00);
 
 class NotificationListPage extends ConsumerStatefulWidget {
@@ -258,14 +260,18 @@ class _NotificationListPageState extends ConsumerState<NotificationListPage> {
     );
   }
 
-  Widget _buildStatusCard(NotificationState state, List<NotificationListItem> items) {
+  Widget _buildStatusCard(
+    NotificationState state,
+    List<NotificationListItem> items,
+  ) {
     if (state.isPassiveSyncing && items.isNotEmpty) {
       return _InlineStatusCard(
         icon: Icons.sync_rounded,
         iconColor: _kBlue,
         backgroundColor: _kBlueLight,
         title: 'Đang đồng bộ thông báo mới',
-        message: 'Danh sách sẽ tự cập nhật khi có push mới hoặc khi bạn quay lại ứng dụng.',
+        message:
+            'Danh sách sẽ tự cập nhật khi có push mới hoặc khi bạn quay lại ứng dụng.',
         trailing: const SizedBox(
           width: 16,
           height: 16,
@@ -281,10 +287,7 @@ class _NotificationListPageState extends ConsumerState<NotificationListPage> {
         backgroundColor: const Color(0xFFFFF3E0),
         title: 'Không thể đồng bộ đầy đủ thông báo',
         message: state.errorMessage!,
-        trailing: TextButton(
-          onPressed: _refresh,
-          child: const Text('Thử lại'),
-        ),
+        trailing: TextButton(onPressed: _refresh, child: const Text('Thử lại')),
       );
     }
 
@@ -363,32 +366,11 @@ class _NotificationListPageState extends ConsumerState<NotificationListPage> {
           _buildReadFilterBar(state),
           const SizedBox(height: 12),
           _buildStatusCard(state, const <NotificationListItem>[]),
-          const SizedBox(height: 72),
-          Center(
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.notifications_off_outlined,
-                  color: _kBlueSky,
-                  size: 56,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: _kTextDark,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  message,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: _kTextMid, fontSize: 14),
-                ),
-              ],
-            ),
+          const SizedBox(height: 24),
+          AppStatusView(
+            icon: Icons.notifications_off_outlined,
+            title: title,
+            message: message,
           ),
         ],
       ),
@@ -399,11 +381,8 @@ class _NotificationListPageState extends ConsumerState<NotificationListPage> {
   Widget build(BuildContext context) {
     ref.listen<(String?, NotificationSyncStatus, bool)>(
       notificationNotifierProvider.select(
-        (state) => (
-          state.errorMessage,
-          state.syncStatus,
-          state.items.isNotEmpty,
-        ),
+        (state) =>
+            (state.errorMessage, state.syncStatus, state.items.isNotEmpty),
       ),
       (previous, next) {
         _onNotifierStateChanged(
@@ -452,7 +431,7 @@ class _NotificationListPageState extends ConsumerState<NotificationListPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE53935),
+                  color: UniYouthTheme.danger,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -566,7 +545,32 @@ class _NotificationListPageState extends ConsumerState<NotificationListPage> {
             );
           }
 
-          return _buildNotificationCard(state, items[itemIndex]);
+          final item = items[itemIndex];
+          final date = item.createdDate?.toLocal();
+          final previous = itemIndex == 0
+              ? null
+              : items[itemIndex - 1].createdDate?.toLocal();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (itemIndex == 0 || !DateUtils.isSameDay(date, previous))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      date == null
+                          ? 'Không rõ ngày'
+                          : MaterialLocalizations.of(
+                              context,
+                            ).formatFullDate(date),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                ),
+              _buildNotificationCard(state, item),
+            ],
+          );
         },
       ),
     );
@@ -584,7 +588,7 @@ class _NotificationListPageState extends ConsumerState<NotificationListPage> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isRead ? Colors.white : const Color(0xFFF0F7FF),
+        color: isRead ? Colors.white : UniYouthTheme.canvas,
         borderRadius: BorderRadius.circular(14),
         border: isRead
             ? null
@@ -620,7 +624,7 @@ class _NotificationListPageState extends ConsumerState<NotificationListPage> {
                   width: 8,
                   height: 8,
                   decoration: const BoxDecoration(
-                    color: Color(0xFFE53935),
+                    color: UniYouthTheme.danger,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -716,10 +720,7 @@ class _NotificationListPageState extends ConsumerState<NotificationListPage> {
       return card;
     }
 
-    return GestureDetector(
-      onTap: () => _openRelatedScreen(item),
-      child: card,
-    );
+    return GestureDetector(onTap: () => _openRelatedScreen(item), child: card);
   }
 }
 
@@ -773,10 +774,7 @@ class _InlineStatusCard extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: 8),
-            trailing!,
-          ],
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
         ],
       ),
     );

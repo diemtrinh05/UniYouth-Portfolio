@@ -44,7 +44,7 @@
             var csvRow = [];
 
             cols.forEach(function (col) {
-                csvRow.push('"' + col.innerText.replace(/"/g, '""') + '"');
+                csvRow.push(window.formatUniYouthCsvCell(col.innerText));
             });
 
             csv.push(csvRow.join(','));

@@ -23,6 +23,7 @@ namespace UniYouth.Admin.Services.SupportChat
         Task<ApiResult<SupportMessageDto>> SendMessageAsync(int conversationId, SendSupportMessageRequestDto request);
 
         Task<ApiResult<SupportMessageDto>> SendAttachmentAsync(int conversationId, string? content, IFormFile file);
+        Task<HttpResponseMessage> DownloadAttachmentAsync(int conversationId, int messageId, CancellationToken cancellationToken);
 
         Task<ApiResult<SupportConversationDto>> AssignConversationAsync(int conversationId, AssignSupportConversationRequestDto request);
 

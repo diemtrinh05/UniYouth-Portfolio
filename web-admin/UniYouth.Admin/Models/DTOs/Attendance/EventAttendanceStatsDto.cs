@@ -9,6 +9,7 @@
         public string? EventName { get; set; }
         public DateTime StartTime { get; set; }
         public int? MaxParticipants { get; set; }
+        public byte? EventStatus { get; set; }
 
         /// <summary>
         /// Tổng số người đăng ký

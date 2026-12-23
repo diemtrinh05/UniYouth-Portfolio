@@ -91,6 +91,12 @@ builder.Services.AddHttpClient<IQrCodesApiService, QrCodesApiService>();
 
 // Đăng ký AttendanceService
 builder.Services.AddHttpClient<IAttendanceApiService, AttendanceApiService>();
+builder.Services.AddHttpClient("AttendanceCorrections", client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["ApiSettings:BaseUrl"]
+        ?? throw new InvalidOperationException("ApiSettings:BaseUrl is required."));
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 
 // Đăng ký RegistrationsService
 builder.Services.AddHttpClient<IRegistrationApiService, RegistrationApiService>();
@@ -109,6 +115,7 @@ builder.Services.AddScoped<AdminAuthorizeFilter>();
 // CẤU HÌNH SESSION (Tùy chọn)
 // ============================================
 // Session có thể dùng để cache một số data tạm thời
+builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromMinutes(30);
@@ -141,7 +148,16 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+if (app.Configuration.GetValue("Hosting:UseHttpsRedirection", true))
+{
+    app.UseHttpsRedirection();
+}
+app.UseWhen(
+    context => HttpMethods.IsGet(context.Request.Method) &&
+        context.Request.Headers.Accept.Any(value =>
+            value?.Contains("text/html", StringComparison.OrdinalIgnoreCase) == true),
+    pages => pages.UseStatusCodePagesWithReExecute("/Home/Error", "?statusCode={0}"));
+
 app.UseStaticFiles();
 
 app.UseRouting();

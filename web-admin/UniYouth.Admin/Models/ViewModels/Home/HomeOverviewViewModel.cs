@@ -4,14 +4,12 @@
     {
         public string Greeting { get; set; } = "Chào bạn";
 
-        public int TotalEvents { get; set; }
-        public int OngoingEvents { get; set; }
-        public int TotalValidAttendances { get; set; }
-        public int DraftEvents { get; set; }
-
-        public int TodayOngoingEvents { get; set; }
-
-        public int AttendanceRatePercent { get; set; }
+        public int? TotalEvents { get; set; }
+        public int? OngoingEvents { get; set; }
+        public int? TotalValidAttendances { get; set; }
+        public int? DraftEvents { get; set; }
+        public int? TotalUsers { get; set; }
+        public int? AttendanceRatePercent { get; set; }
 
         public List<HomeRecentEventViewModel> RecentEvents { get; set; } = new();
         public Dictionary<string, HomeChartSeriesViewModel> ChartDataByPeriod { get; set; } = new();

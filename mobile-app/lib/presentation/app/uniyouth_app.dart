@@ -3,9 +3,11 @@ import 'dart:collection';
 import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
+
+import '../shared/uniyouth_theme.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/network/app_dio.dart';
 import '../../core/notifications/device_token_sync_service.dart';
 import '../../core/notifications/firebase_service.dart';
 import '../../services/config/api_config_service.dart';
@@ -181,8 +183,6 @@ class _UniYouthAppView {
   }
 
   void _handleApiConfigChanged() {
-    final baseUrl = _apiConfigService.resolveBaseUrl();
-    AppDio.updateBaseUrl(baseUrl);
     _providerContainer.invalidate(apiBaseUrlProvider);
     _providerContainer.invalidate(dioProvider);
     _logResolvedApiConfig();
@@ -202,17 +202,27 @@ class _UniYouthAppView {
   }
 
   Future<void> _clearLocalSession() async {
-    await _providerContainer.read(authSessionRepositoryProvider).clearSession();
-    _providerContainer.read(authTokenProvider).setAccessToken(null);
+    await _providerContainer
+        .read(authSessionLifecycleRepositoryProvider)
+        .clearSession();
   }
 
   Future<void> _redirectToLogin() async {
+    if (await _providerContainer.read(authTokenProvider).getAccessToken() !=
+        null) {
+      return;
+    }
     final navigator = _navigatorKey.currentState;
     if (navigator == null) {
       return;
     }
     // Reset stack to avoid landing back on protected pages after 401.
-    await navigator.pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
+    unawaited(
+      navigator.pushNamedAndRemoveUntil<void>(
+        AppRoutes.login,
+        (route) => false,
+      ),
+    );
   }
 
   void _resetShellNavigationState() {
@@ -326,9 +336,7 @@ class _UniYouthAppView {
         navigatorKey: _navigatorKey,
         navigatorObservers: <NavigatorObserver>[_routeStackObserver],
         title: 'UniYouth',
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        ),
+        theme: UniYouthTheme.light(),
         initialRoute: AppRoutes.splash,
 
         onGenerateRoute: _appRouter.onGenerateRoute,

@@ -5,13 +5,18 @@
     ViewData["PageSubtitle"] = "Theo dõi, lọc và xử lý các yêu cầu hỗ trợ được gửi từ app sinh viên.";
     ViewData["PageIcon"] = "bi bi-chat-dots";
     var conversations = Model.Conversations;
-    var apiBaseUrl = (Configuration["ApiSettings:BaseUrl"] ?? string.Empty).TrimEnd('/');
+    var apiBaseUrl = (Configuration["ApiSettings:PublicBaseUrl"] ?? Configuration["ApiSettings:BaseUrl"] ?? string.Empty).TrimEnd('/');
     var supportChatHubUrl = Configuration["SupportChat:HubUrl"] ?? (string.IsNullOrWhiteSpace(apiBaseUrl) ? string.Empty : $"{apiBaseUrl}/hubs/support-chat");
 }
 
 <partial name="_Alerts" />
 
 <partial name="UI/_PageHeader" />
+
+<nav class="uy-task-nav" aria-label="Hàng đợi hỗ trợ">
+    <a href="#support-filter"><i class="bi bi-funnel" aria-hidden="true"></i>Bộ lọc</a>
+    <a href="#support-list"><i class="bi bi-inboxes" aria-hidden="true"></i>Yêu cầu hỗ trợ</a>
+</nav>
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-lg-3">
@@ -39,7 +44,8 @@
     <button type="button" class="btn btn-sm btn-primary" data-support-chat-reload aria-label="Tải lại danh sách yêu cầu hỗ trợ">Tải lại</button>
 </div>
 
-<div class="card uy-section-card mb-4">
+<div class="operations-desk operations-desk--queue">
+<div id="support-filter" tabindex="-1" class="uy-task-section card uy-section-card mb-4">
     <div class="card-header bg-white uy-section-card-header">
         <strong class="uy-section-card-title"><i class="bi bi-funnel me-2"></i>Bộ lọc</strong>
     </div>
@@ -88,7 +94,7 @@
     </div>
 </div>
 
-<div class="card uy-section-card">
+<div id="support-list" tabindex="-1" class="uy-task-section card uy-section-card">
     <div class="card-header bg-white uy-section-card-header d-flex justify-content-between align-items-center">
         <strong class="uy-section-card-title"><i class="bi bi-list-ul me-2"></i>Danh sách yêu cầu hỗ trợ</strong>
         <span class="text-muted small">Trang @Model.PageNumber / @Model.TotalPages</span>
@@ -173,6 +179,8 @@
     }
 </div>
 
+
+</div>
 @section Scripts {
     <script src="~/js/support-chat-realtime.js" asp-append-version="true"></script>
 }
