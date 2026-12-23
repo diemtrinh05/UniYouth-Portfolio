@@ -1,5 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
+using System.Text.Json.Serialization;
+
 namespace UniYouth.Api.Contracts.DTOs.Attendance
 {
     /// <summary>
@@ -20,6 +22,7 @@ namespace UniYouth.Api.Contracts.DTOs.Attendance
         /// QR code này do Cán bộ hoặc Quản trị viên tạo cho sự kiện
         /// </summary>
         [Required(ErrorMessage = "QR token là bắt buộc")]
+        [StringLength(255)]
         public string QRToken { get; set; } = string.Empty;
 
         /// <summary>
@@ -27,6 +30,7 @@ namespace UniYouth.Api.Contracts.DTOs.Attendance
         /// Giá trị hợp lệ nằm trong khoảng từ -90 đến 90
         /// </summary>
         [Required(ErrorMessage = "Latitude là bắt buộc")]
+        [JsonRequired]
         [Range(-90, 90, ErrorMessage = "Latitude phải trong khoảng -90 đến 90")]
         public decimal Latitude { get; set; }
 
@@ -35,6 +39,7 @@ namespace UniYouth.Api.Contracts.DTOs.Attendance
         /// Giá trị hợp lệ nằm trong khoảng từ -180 đến 180
         /// </summary>
         [Required(ErrorMessage = "Longitude là bắt buộc")]
+        [JsonRequired]
         [Range(-180, 180, ErrorMessage = "Longitude phải trong khoảng -180 đến 180")]
         public decimal Longitude { get; set; }
 

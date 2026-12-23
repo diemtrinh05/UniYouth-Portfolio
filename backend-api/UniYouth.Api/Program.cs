@@ -1,7 +1,10 @@
-﻿using System.Text;
+using System.Text;
 using System.Diagnostics;
+using System.Net;
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -56,8 +59,7 @@ builder.Services.AddAuthentication(options =>
 .AddJwtBearer(options =>
 {
     options.SaveToken = true;
-    // Chỉ nên để false trong môi trường phát triển (development)
-    options.RequireHttpsMetadata = false; // Set to true in production
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,              // Kiểm tra Issuer
@@ -91,16 +93,43 @@ builder.Services.AddAuthentication(options =>
         {
             var logger = context.HttpContext.RequestServices
                 .GetRequiredService<ILogger<Program>>();
-            logger.LogWarning("Authentication failed: {Message}", context.Exception.Message);
+            logger.LogDebug("JWT validation failed: {ErrorType}", context.Exception.GetType().Name);
             return Task.CompletedTask;
         },
-        OnTokenValidated = context =>
+        OnTokenValidated = async context =>
         {
-            var logger = context.HttpContext.RequestServices
-                .GetRequiredService<ILogger<Program>>();
-            var userId = context.Principal?.FindFirst("userId")?.Value;
-            logger.LogInformation("Token validated for user: {UserId}", userId);
-            return Task.CompletedTask;
+            var principal = context.Principal;
+            if (principal is null || !int.TryParse(principal.FindFirstValue("userId"), out var userId))
+            {
+                context.Fail("Tài khoản không hợp lệ.");
+                return;
+            }
+
+            var db = context.HttpContext.RequestServices.GetRequiredService<UniYouthDbContext>();
+            var current = await db.Users.AsNoTracking().Where(user => user.UserID == userId)
+                .Select(user => new
+                {
+                    user.Status,
+                    Roles = user.UserRoles.Select(role => role.Role.RoleName).ToList(),
+                    Scope = user.UserUnits.Where(membership => membership.Status == 1)
+                        .OrderByDescending(membership => membership.JoinDate)
+                        .ThenByDescending(membership => membership.UserUnitID)
+                        .Select(membership => new
+                        {
+                            membership.UnitID,
+                            membership.Unit.InstituteID
+                        })
+                        .FirstOrDefault()
+                })
+                .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+            if (current?.Status != 1 ||
+                !current.Roles.ToHashSet(StringComparer.Ordinal)
+                    .SetEquals(principal.FindAll(ClaimTypes.Role).Select(role => role.Value)) ||
+                principal.FindFirstValue("unitId") != current.Scope?.UnitID.ToString() ||
+                principal.FindFirstValue("instituteId") != current.Scope?.InstituteID.ToString())
+            {
+                context.Fail("Phiên đăng nhập đã thay đổi.");
+            }
         }
     };
 });
@@ -161,8 +190,11 @@ builder.Services.AddRateLimiter(options =>
             });
     });
 
-    // Attendance check-in: ưu tiên theo userId (đã auth), fallback theo IP
-    options.AddPolicy("AttendanceCheckIn", httpContext =>
+    // Keep the requirements budget separate from attendance submissions.
+    options.AddPolicy("AttendanceCheckIn", httpContext => AttendanceLimit(httpContext, 10));
+    options.AddPolicy("AttendanceRequirements", httpContext => AttendanceLimit(httpContext, 20));
+
+    static RateLimitPartition<string> AttendanceLimit(HttpContext httpContext, int permitLimit)
     {
         var userKey = httpContext.User.FindFirst("userId")?.Value;
         var ip = ClientIpHelper.GetClientIpAddress(httpContext);
@@ -172,13 +204,13 @@ builder.Services.AddRateLimiter(options =>
             partitionKey: key,
             factory: _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 10,
+                PermitLimit = permitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                 QueueLimit = 0,
                 AutoReplenishment = true
             });
-    });
+    }
 
     // QR endpoints: ưu tiên theo userId (CanBo/Admin), fallback theo IP
     options.AddPolicy("Qr", httpContext =>
@@ -333,8 +365,7 @@ builder.Services.AddSwaggerGen(options =>
         Description = "University Youth Union Management System API with JWT Authentication",
         Contact = new OpenApiContact
         {
-            Name = "UniYouth Team",
-            Email = ""
+            Name = "UniYouth Team"
         }
     });
 
@@ -346,24 +377,10 @@ builder.Services.AddSwaggerGen(options =>
         Scheme = "Bearer",
         BearerFormat = "JWT",
         In = ParameterLocation.Header,
-        Description = "Enter 'Bearer' followed by a space and your JWT token.\n\n" +
-                      "Example: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        Description = "Enter the access token returned by the login or refresh endpoint."
     });
 
-    options.AddSecurityRequirement(new OpenApiSecurityRequirement
-    {
-        {
-            new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.SecurityScheme,
-                    Id = "Bearer"
-                }
-            },
-            Array.Empty<string>()
-        }
-    });
+    options.OperationFilter<UniYouth.Api.Shared.Swagger.AuthorizationOperationFilter>();
 
     // Nạp file XML comment (nếu có) để hiển thị mô tả API trên Swagger
     var xmlFile = $"{System.Reflection.Assembly.GetExecutingAssembly().GetName().Name}.xml";
@@ -418,6 +435,27 @@ builder.Services.AddCors(options =>
 // ============================================================================
 var app = builder.Build();
 
+var trustedProxies = builder.Configuration.GetSection("Hosting:KnownProxies").Get<string[]>() ?? [];
+if (trustedProxies.Length > 0)
+{
+    var forwarding = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+        ForwardLimit = 1
+    };
+    forwarding.KnownNetworks.Clear();
+    forwarding.KnownProxies.Clear();
+    foreach (var proxy in trustedProxies)
+    {
+        if (!IPAddress.TryParse(proxy, out var address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any))
+        {
+            throw new InvalidOperationException("Hosting:KnownProxies must contain exact IP addresses.");
+        }
+        forwarding.KnownProxies.Add(address);
+    }
+    app.UseForwardedHeaders(forwarding);
+}
+
 // ============================================================================
 // 8. CẤU HÌNH MIDDLEWARE PIPELINE
 // ============================================================================
@@ -448,29 +486,25 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
-// Bật phục vụ tệp tĩnh + cache avatar
-app.UseStaticFiles(new StaticFileOptions
+// Only publish folders used for public display. Legacy evidence and face images
+// can still exist in the upload volume, outside these two file providers.
+var webRootPath = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+foreach (var folder in new[] { "avatars", "events" })
 {
-    OnPrepareResponse = ctx =>
+    var directory = Directory.CreateDirectory(Path.Combine(webRootPath, "uploads", folder));
+    app.UseStaticFiles(new StaticFileOptions
     {
-        // Chỉ cache avatar
-        if (ctx.File.Name.StartsWith("avatar_", StringComparison.OrdinalIgnoreCase))
+        FileProvider = new PhysicalFileProvider(directory.FullName),
+        RequestPath = $"/uploads/{folder}",
+        OnPrepareResponse = ctx =>
         {
-            ctx.Context.Response.Headers.Append(
-                "Cache-Control",
-                "public,max-age=86400" // 1 ngày
-            );
+            if (folder == "avatars")
+            {
+                ctx.Context.Response.Headers.CacheControl = "public,max-age=86400";
+            }
         }
-    }
-});
-// Static files cho thư mục uploads
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(
-        Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads")
-    ),
-    RequestPath = "/uploads"
-});
+    });
+}
 // Bật CORS
 app.UseCors("AllowAll");
 
@@ -481,8 +515,21 @@ app.UseAuthorization();
 
 // Ánh xạ các Controller
 app.MapControllers();
-app.MapHub<NotificationHub>("/hubs/notifications");
-app.MapHub<SupportChatHub>("/hubs/support-chat");
+app.MapGet("/health/ready", async (UniYouthDbContext db, CancellationToken cancellationToken) =>
+{
+    // Query an application table to check both database access and schema initialization.
+    try
+    {
+        await db.Roles.AsNoTracking().AnyAsync(cancellationToken);
+        return Results.Ok(new { status = "ready" });
+    }
+    catch (Microsoft.Data.SqlClient.SqlException)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+}).ExcludeFromDescription();
+app.MapHub<NotificationHub>("/hubs/notifications", options => options.CloseOnAuthenticationExpiration = true);
+app.MapHub<SupportChatHub>("/hubs/support-chat", options => options.CloseOnAuthenticationExpiration = true);
 
 // ============================================================================
 // 9. RUN APPLICATION

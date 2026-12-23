@@ -114,6 +114,7 @@ namespace UniYouth.Api.Application.Services
 
             return await strategy.ExecuteAsync(async () =>
             {
+                _context.ChangeTracker.Clear();
                 Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction = null;
 
                 try
@@ -211,6 +212,65 @@ namespace UniYouth.Api.Application.Services
                     // Always create record, even if invalid (for audit trail)
                     // =====================================================================
                     transaction = await _context.Database.BeginTransactionAsync();
+                    var acceptedAt = DateTime.Now;
+                    var qrUpdated = await _context.EventQRCodes
+                        .Where(qr => qr.QRID == qrCode.QRID && qr.IsActive == true &&
+                            qr.ValidFrom <= acceptedAt && qr.ValidUntil >= acceptedAt &&
+                            (qr.ScanLimit == null || (qr.CurrentScans ?? 0) < qr.ScanLimit) &&
+                            _context.Events.Any(e => e.EventID == qr.EventID &&
+                                e.Status == (byte)EventStatus.Ongoing) &&
+                            _context.EventRegistrations.Any(r =>
+                                r.RegistrationID == precheck.Registration.RegistrationID &&
+                                r.Status == (byte)RegistrationStatus.Registered))
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(qr => qr.CurrentScans, qr => (qr.CurrentScans ?? 0) + 1)
+                            .SetProperty(qr => qr.UpdatedDate, acceptedAt));
+                    if (qrUpdated == 0)
+                    {
+                        if (!await _context.Events.AnyAsync(e =>
+                            e.EventID == eventEntity.EventID && e.Status == (byte)EventStatus.Ongoing))
+                        {
+                            throw new InvalidOperationException(AttendanceRetryPolicyService.BuildErrorMessage(
+                                AttendanceErrorCodes.EventNotOngoing, "Sự kiện chưa bắt đầu hoặc đã kết thúc"));
+                        }
+
+                        if (!await _context.EventRegistrations.AnyAsync(r =>
+                            r.RegistrationID == precheck.Registration.RegistrationID &&
+                            r.Status == (byte)RegistrationStatus.Registered))
+                        {
+                            throw new InvalidOperationException(AttendanceRetryPolicyService.BuildErrorMessage(
+                                AttendanceErrorCodes.RegistrationCancelled, "Đăng ký tham gia sự kiện không còn hiệu lực"));
+                        }
+
+                        var exhausted = await _context.EventQRCodes.AsNoTracking().AnyAsync(qr =>
+                            qr.QRID == qrCode.QRID && qr.IsActive == true && qr.ScanLimit != null &&
+                            (qr.CurrentScans ?? 0) >= qr.ScanLimit);
+                        throw new InvalidOperationException(AttendanceRetryPolicyService.BuildErrorMessage(
+                            exhausted ? AttendanceErrorCodes.QrScanLimitReached : AttendanceErrorCodes.QrInactive,
+                            exhausted ? "Mã QR đã đạt giới hạn quét." : "Mã QR hiện không còn hiệu lực."));
+                    }
+
+                    if (isFaceRetryFlow)
+                    {
+                        // Compare with the version used for verification before applying its result.
+                        var retryAttendance = existingAttendance!;
+                        var retryCount = retryAttendance.FaceRetryCount.GetValueOrDefault();
+                        var retryReserved = await _context.Attendances
+                            .Where(a => a.AttendanceID == retryAttendance.AttendanceID &&
+                                a.IsValid != true && (a.FaceRetryCount ?? 0) == retryCount)
+                            .ExecuteUpdateAsync(setters => setters
+                                .SetProperty(a => a.FaceRetryCount, retryCount + 1));
+
+                        if (retryReserved == 0)
+                        {
+                            throw new InvalidOperationException(AttendanceRetryPolicyService.BuildErrorMessage(
+                                ErrorAlreadyCheckedIn, "Kết quả điểm danh đã thay đổi. Vui lòng xem lại lịch sử hoặc quét lại."));
+                        }
+                    }
+
+                    var scanLimitReached = qrCode.ScanLimit.HasValue &&
+                        await _context.EventQRCodes.AsNoTracking().AnyAsync(qr =>
+                            qr.QRID == qrCode.QRID && qr.CurrentScans == qr.ScanLimit);
                     var attendance = isFaceRetryFlow
                         ? existingAttendance!
                         : new Attendance
@@ -275,13 +335,6 @@ namespace UniYouth.Api.Application.Services
                     }
 
                     // =====================================================================
-                    // STEP 9: CẬP NHẬT SỐ LƯỢT QUÉT QR
-                    // =====================================================================
-                    qrCode.CurrentScans += 1;
-                    qrCode.UpdatedDate = now;
-                    _context.EventQRCodes.Update(qrCode);
-
-                    // =====================================================================
                     // STEP 11: AWARD POINTS (NEW - Tự động cộng điểm)
                     // =====================================================================
                     PointAwardedDto? pointsAwarded = null;
@@ -321,6 +374,8 @@ namespace UniYouth.Api.Application.Services
                     // =====================================================================
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
+                    await transaction.DisposeAsync();
+                    transaction = null;
 
                     // Tạo notification (không ảnh hưởng flow chính)
                     try
@@ -361,8 +416,7 @@ namespace UniYouth.Api.Application.Services
                             userId);
                     }
 
-                    if (qrCode.ScanLimit.HasValue
-                        && qrCode.CurrentScans == qrCode.ScanLimit.Value)
+                    if (scanLimitReached && qrCode.ScanLimit is int scanLimit)
                     {
                         try
                         {
@@ -370,8 +424,8 @@ namespace UniYouth.Api.Application.Services
                                 eventEntity.EventID,
                                 eventEntity.EventName,
                                 qrCode.QRID,
-                                qrCode.CurrentScans ?? 0,
-                                qrCode.ScanLimit.Value);
+                                scanLimit,
+                                scanLimit);
                         }
                         catch (Exception ex)
                         {
@@ -409,7 +463,10 @@ namespace UniYouth.Api.Application.Services
                     if (transaction != null)
                     {
                         await transaction.RollbackAsync();
+                        await transaction.DisposeAsync();
+                        transaction = null;
                     }
+                    _context.ChangeTracker.Clear();
                     _logger.LogWarning(ex, "Điểm danh trùng lặp: User {UserId}", userId);
 
                     try
@@ -440,6 +497,13 @@ namespace UniYouth.Api.Application.Services
                     }
                     _logger.LogError(ex, "Lỗi khi xử lý điểm danh: User {UserId}", userId);
                     throw;
+                }
+                finally
+                {
+                    if (transaction != null)
+                    {
+                        await transaction.DisposeAsync();
+                    }
                 }
             });
         }
@@ -486,7 +550,7 @@ namespace UniYouth.Api.Application.Services
                         $"Mã QR đã hết hạn. Hết hạn lúc: {qrCode.ValidUntil:dd/MM/yyyy HH:mm}"));
             }
 
-            if (qrCode.ScanLimit.HasValue && qrCode.CurrentScans >= qrCode.ScanLimit.Value)
+            if (qrCode.ScanLimit.HasValue && qrCode.CurrentScans.GetValueOrDefault() >= qrCode.ScanLimit.Value)
             {
                 throw new InvalidOperationException(
                     AttendanceRetryPolicyService.BuildErrorMessage(
@@ -544,15 +608,17 @@ namespace UniYouth.Api.Application.Services
                     IsValid = a.IsValid,
                     Distance = a.Distance,
                     InvalidReason = a.InvalidReason,
-                    AttendancePointID = _context.ActivityPoints
+                    AttendancePointID = a.IsValid == true ? _context.ActivityPoints
                         .Where(ap => ap.EventID == a.EventID
                                      && ap.UserID == a.UserID
+                                     && ap.EventPointID != null
                                      && ap.PointType == PointTypeEnum.Attendance.ToString())
                         .Select(ap => (int?)ap.PointID)
-                        .FirstOrDefault(),
-                    HasAttendancePointsAwarded = _context.ActivityPoints
+                        .FirstOrDefault() : null,
+                    HasAttendancePointsAwarded = a.IsValid == true && _context.ActivityPoints
                         .Any(ap => ap.EventID == a.EventID
                                    && ap.UserID == a.UserID
+                                   && ap.EventPointID != null
                                    && ap.PointType == PointTypeEnum.Attendance.ToString()),
                     
                 })

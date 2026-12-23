@@ -15,14 +15,9 @@ namespace UniYouth.Api.Controllers
     public class SupportChatController : ControllerBase
     {
         private readonly ISupportChatService _supportChatService;
-        private readonly IWebHostEnvironment _environment;
-
-        public SupportChatController(
-            ISupportChatService supportChatService,
-            IWebHostEnvironment environment)
+        public SupportChatController(ISupportChatService supportChatService)
         {
             _supportChatService = supportChatService;
-            _environment = environment;
         }
 
         [HttpPost("conversations")]
@@ -120,7 +115,9 @@ namespace UniYouth.Api.Controllers
             int conversationId,
             [FromQuery] int pageNumber = 1,
             [FromQuery] int pageSize = 50,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            [FromQuery] bool newestFirst = false,
+            [FromQuery] int? beforeMessageId = null)
         {
             var userId = User.GetUserId();
             var result = await _supportChatService.GetConversationMessagesAsync(
@@ -129,7 +126,9 @@ namespace UniYouth.Api.Controllers
                 IsStaff(),
                 pageNumber,
                 pageSize,
-                cancellationToken);
+                cancellationToken,
+                newestFirst,
+                beforeMessageId);
 
             return Ok(new ApiResponseDto<PaginatedResultDto<SupportMessageDto>>
             {
@@ -165,6 +164,7 @@ namespace UniYouth.Api.Controllers
 
         [HttpPost("conversations/{conversationId:int}/attachments")]
         [Consumes("multipart/form-data")]
+        [RequestSizeLimit(6 * 1024 * 1024)]
         [ProducesResponseType(typeof(ApiResponseDto<SupportMessageDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponseDto<object>), StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> SendAttachment(
@@ -173,15 +173,11 @@ namespace UniYouth.Api.Controllers
             CancellationToken cancellationToken)
         {
             var userId = User.GetUserId();
-            var webRootPath = string.IsNullOrWhiteSpace(_environment.WebRootPath)
-                ? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot")
-                : _environment.WebRootPath;
             var result = await _supportChatService.SendAttachmentAsync(
                 conversationId,
                 userId,
                 IsStaff(),
                 request,
-                webRootPath,
                 cancellationToken);
 
             return Ok(new ApiResponseDto<SupportMessageDto>
@@ -190,6 +186,17 @@ namespace UniYouth.Api.Controllers
                 Message = "Gửi minh chứng hỗ trợ thành công",
                 Data = result
             });
+        }
+
+        [HttpGet("conversations/{conversationId:int}/messages/{messageId:int}/attachment")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> DownloadAttachment(
+            int conversationId, int messageId, CancellationToken cancellationToken)
+        {
+            var attachment = await _supportChatService.OpenAttachmentAsync(
+                conversationId, messageId, User.GetUserId(), IsStaff(), cancellationToken);
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return File(attachment.Content, attachment.ContentType, attachment.FileName);
         }
 
         [HttpPost("conversations/{conversationId:int}/read")]

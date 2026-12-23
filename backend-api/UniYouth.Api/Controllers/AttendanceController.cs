@@ -97,14 +97,7 @@ namespace UniYouth.Api.Controllers
                 deviceInfo = deviceInfo[..255];
             }
 
-            _logger.LogInformation(
-                "Yêu cầu điểm danh: User {UserId}, Token {Token}, " +
-                "GPS ({Lat}, {Lon}), IP {IP}",
-                userId,
-                request.QRToken.Substring(0, Math.Min(10, request.QRToken.Length)) + "...",
-                request.Latitude,
-                request.Longitude,
-                ipAddress);
+            _logger.LogInformation("Yêu cầu điểm danh: User {UserId}", userId);
 
             // =====================================================================
             // GỌI SERVICE XỬ LÝ NGHIỆP VỤ
@@ -130,6 +123,7 @@ namespace UniYouth.Api.Controllers
         }
 
         [HttpPost("checkin/requirements")]
+        [EnableRateLimiting("AttendanceRequirements")]
         [ProducesResponseType(typeof(ApiResponseDto<CheckInRequirementsDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponseDto<object>), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponseDto<object>), StatusCodes.Status401Unauthorized)]

@@ -15,7 +15,7 @@
     /// 
     /// ĐỘ CHÍNH XÁC:
     /// - Sai số ~0.5%
-    /// - Đủ chính xác cho bài toán điểm danh (bán kính thường < 1km)
+    /// - Đủ chính xác cho bài toán điểm danh (bán kính thường &lt; 1km)
     /// - Giả định Trái Đất là hình cầu (sai số không đáng kể trong thực tế)
     /// </summary>
     public static class GpsDistanceHelper

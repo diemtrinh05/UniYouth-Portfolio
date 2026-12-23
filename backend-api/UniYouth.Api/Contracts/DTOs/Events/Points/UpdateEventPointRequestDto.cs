@@ -18,6 +18,7 @@ namespace UniYouth.Api.Contracts.DTOs.Events.Points
         /// Số điểm rèn luyện mới được áp dụng cho vai trò tương ứng.
         /// 
         /// Giá trị phải là số nguyên dương (> 0).
+        /// </summary>
         [Required(ErrorMessage = "Points là bắt buộc")]
         [Range(1, int.MaxValue, ErrorMessage = "Points phải là số nguyên dương")]
         public int Points { get; set; }

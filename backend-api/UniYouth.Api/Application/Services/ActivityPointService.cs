@@ -13,6 +13,7 @@ namespace UniYouth.Api.Application.Services
     {
         Task<PointAwardedDto?> AwardPointsForAttendanceAsync(int eventId, int userId, int attendanceId);
         Task<UserPointSummaryDto> GetUserPointSummaryAsync(int userId);
+        Task<UserPointAnalyticsDto> GetUserPointAnalyticsAsync(int userId, int year, CancellationToken cancellationToken);
         Task<UniYouth.Api.Contracts.DTOs.Common.PaginatedResultDto<PointHistoryItemDto>> GetUserPointHistoryAsync(int userId, int pageNumber, int pageSize);
     }
     /// <summary>
@@ -39,6 +40,43 @@ namespace UniYouth.Api.Application.Services
         {
             _context = context;
             _logger = logger;
+        }
+
+        public async Task<UserPointAnalyticsDto> GetUserPointAnalyticsAsync(
+            int userId, int year, CancellationToken cancellationToken)
+        {
+            var start = new DateTime(year, 1, 1);
+            var end = start.AddYears(1);
+            var totals = await _context.ActivityPoints.AsNoTracking()
+                .Where(point => point.UserID == userId &&
+                    point.Event.StartTime >= start && point.Event.StartTime < end)
+                .GroupBy(point => new
+                {
+                    point.Event.StartTime.Month,
+                    point.Event.EventTypeID,
+                    point.Event.EventType.TypeName
+                })
+                .Select(group => new
+                {
+                    group.Key.Month,
+                    group.Key.EventTypeID,
+                    group.Key.TypeName,
+                    Points = group.Sum(point => (long)point.Points)
+                })
+                .ToListAsync(cancellationToken);
+
+            var monthly = Enumerable.Range(1, 12)
+                .Select(month => new MonthlyPointTotalDto(month,
+                    totals.Where(total => total.Month == month).Sum(total => total.Points)))
+                .ToList();
+            var categories = totals.GroupBy(total => new { total.EventTypeID, total.TypeName })
+                .Select(group => new CategoryPointTotalDto(group.Key.EventTypeID,
+                    group.Key.TypeName, group.Sum(total => total.Points)))
+                .OrderByDescending(category => category.Points)
+                .ThenBy(category => category.CategoryId)
+                .ToList();
+
+            return new UserPointAnalyticsDto(year, monthly.Sum(month => month.Points), monthly, categories);
         }
 
         /// <summary>
@@ -197,7 +235,10 @@ namespace UniYouth.Api.Application.Services
 
             var eventsParticipated = await _context.ActivityPoints
                 .AsNoTracking()
-                .Where(ap => ap.UserID == userId)
+                .Where(ap => ap.UserID == userId &&
+                    (ap.PointType != PointTypeEnum.Attendance.ToString() ||
+                     (ap.EventPointID != null && _context.Attendances.Any(a =>
+                         a.EventID == ap.EventID && a.UserID == ap.UserID && a.IsValid == true))))
                 .Select(ap => ap.EventID)
                 .Distinct()
                 .CountAsync();

@@ -120,6 +120,7 @@ namespace UniYouth.Api.Controllers
         /// Bao gồm cả QR active và inactive để quản lý
         /// </summary>
         /// <param name="eventId">ID sự kiện</param>
+        /// <param name="query">Phân trang và bộ lọc QR</param>
         /// <returns>200 OK với danh sách QR codes</returns>
         /// <response code="200">Lấy danh sách thành công</response>
         /// <response code="401">Chưa xác thực</response>
@@ -226,6 +227,7 @@ namespace UniYouth.Api.Controllers
         /// Xem chi tiết một QR code (phục vụ Web quản lý)
         /// </summary>
         /// <param name="qrId">ID của QR code</param>
+        /// <param name="cancellationToken">Token hủy yêu cầu</param>
         /// <returns>200 OK với chi tiết QR code</returns>
         /// <response code="200">Thành công</response>
         /// <response code="403">Không có quyền truy cập</response>

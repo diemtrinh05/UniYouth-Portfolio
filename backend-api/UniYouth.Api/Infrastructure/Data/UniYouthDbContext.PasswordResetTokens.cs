@@ -277,7 +277,9 @@ public partial class UniYouthDbContext
 
             entity.Property(e => e.ExpiresAt).HasColumnType("datetime");
             entity.Property(e => e.LastUsedAt).HasColumnType("datetime");
-            entity.Property(e => e.RevokedAt).HasColumnType("datetime");
+            entity.Property(e => e.RevokedAt)
+                .HasColumnType("datetime")
+                .IsConcurrencyToken();
 
             entity.Property(e => e.ReplacedByTokenHash)
                 .HasMaxLength(128)

@@ -16,13 +16,17 @@ namespace UniYouth.Api.Application.Services
         Task<PaginatedResultDto<SupportConversationDto>> GetMyConversationsAsync(int userId, int pageNumber, int pageSize, CancellationToken cancellationToken = default);
         Task<PaginatedResultDto<SupportConversationDto>> GetAdminConversationsAsync(int actorUserId, int pageNumber, int pageSize, byte? status, byte? priority, int? assignedToUserId, string? search, CancellationToken cancellationToken = default);
         Task<SupportConversationDto> GetConversationAsync(int conversationId, int actorUserId, bool isStaff, CancellationToken cancellationToken = default);
-        Task<PaginatedResultDto<SupportMessageDto>> GetConversationMessagesAsync(int conversationId, int actorUserId, bool isStaff, int pageNumber, int pageSize, CancellationToken cancellationToken = default);
+        Task EnsureConversationAccessAsync(int conversationId, int actorUserId, bool isStaff, CancellationToken cancellationToken);
+        Task<PaginatedResultDto<SupportMessageDto>> GetConversationMessagesAsync(int conversationId, int actorUserId, bool isStaff, int pageNumber, int pageSize, CancellationToken cancellationToken = default, bool newestFirst = false, int? beforeMessageId = null);
         Task<SupportMessageDto> SendMessageAsync(int conversationId, int senderUserId, bool isStaff, SendSupportMessageRequestDto request, CancellationToken cancellationToken = default);
-        Task<SupportMessageDto> SendAttachmentAsync(int conversationId, int senderUserId, bool isStaff, SendSupportAttachmentRequestDto request, string webRootPath, CancellationToken cancellationToken = default);
+        Task<SupportMessageDto> SendAttachmentAsync(int conversationId, int senderUserId, bool isStaff, SendSupportAttachmentRequestDto request, CancellationToken cancellationToken = default);
+        Task<SupportAttachment> OpenAttachmentAsync(int conversationId, int messageId, int userId, bool isStaff, CancellationToken cancellationToken);
         Task<SupportConversationDto> AssignConversationAsync(int conversationId, int actorUserId, int? assignedToUserId, CancellationToken cancellationToken = default);
         Task<SupportConversationDto> UpdateStatusAsync(int conversationId, int actorUserId, bool isStaff, byte status, CancellationToken cancellationToken = default);
         Task<int> MarkAsReadAsync(int conversationId, int userId, bool isStaff, CancellationToken cancellationToken = default);
     }
+
+    public sealed record SupportAttachment(Stream Content, string ContentType, string FileName);
 
     public class SupportChatService : ISupportChatService
     {
@@ -32,30 +36,33 @@ namespace UniYouth.Api.Application.Services
         private const byte MessageTypeText = 1;
         private const byte MessageTypeAttachment = 2;
         private const long MaxAttachmentSizeBytes = 5 * 1024 * 1024;
-        private static readonly HashSet<string> AllowedAttachmentExtensions = new(StringComparer.OrdinalIgnoreCase)
+        private static readonly Dictionary<string, string> AttachmentTypes = new(StringComparer.OrdinalIgnoreCase)
         {
-            ".jpg",
-            ".jpeg",
-            ".png",
-            ".webp",
-            ".pdf"
+            [".jpg"] = "image/jpeg",
+            [".jpeg"] = "image/jpeg",
+            [".png"] = "image/png",
+            [".webp"] = "image/webp",
+            [".pdf"] = "application/pdf"
         };
 
         private readonly UniYouthDbContext _context;
         private readonly ISupportChatRealtimeDispatcher _realtimeDispatcher;
         private readonly INotificationService _notificationService;
         private readonly ILogger<SupportChatService> _logger;
+        private readonly IWebHostEnvironment _environment;
 
         public SupportChatService(
             UniYouthDbContext context,
             ISupportChatRealtimeDispatcher realtimeDispatcher,
             INotificationService notificationService,
-            ILogger<SupportChatService> logger)
+            ILogger<SupportChatService> logger,
+            IWebHostEnvironment environment)
         {
             _context = context;
             _realtimeDispatcher = realtimeDispatcher;
             _notificationService = notificationService;
             _logger = logger;
+            _environment = environment;
         }
 
         public async Task<SupportConversationDto> CreateConversationAsync(
@@ -202,20 +209,26 @@ namespace UniYouth.Api.Application.Services
             bool isStaff,
             int pageNumber,
             int pageSize,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            bool newestFirst = false,
+            int? beforeMessageId = null)
         {
             NormalizePaging(ref pageNumber, ref pageSize);
             await EnsureConversationAccessAsync(conversationId, actorUserId, isStaff, cancellationToken);
 
             var query = _context.SupportMessages
                 .AsNoTracking()
-                .Include(message => message.SenderUser)
-                .Where(message => message.ConversationID == conversationId && !message.IsDeleted)
-                .OrderBy(message => message.CreatedDate)
-                .ThenBy(message => message.MessageID);
+                .Where(message => message.ConversationID == conversationId && !message.IsDeleted);
+            if (beforeMessageId is int cursor)
+            {
+                query = query.Where(message => message.MessageID < cursor);
+            }
+            var ordered = newestFirst
+                ? query.OrderByDescending(message => message.MessageID)
+                : query.OrderBy(message => message.CreatedDate).ThenBy(message => message.MessageID);
 
             var totalCount = await query.CountAsync(cancellationToken);
-            var messages = await query
+            var messages = await ordered
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
                 .Select(message => new SupportMessageDto
@@ -227,7 +240,8 @@ namespace UniYouth.Api.Application.Services
                     SenderCode = message.SenderUser.Code,
                     MessageType = message.MessageType,
                     Content = message.Content,
-                    AttachmentUrl = message.AttachmentUrl,
+                    AttachmentUrl = message.AttachmentUrl == null ? null :
+                        GetAttachmentRoute(message.ConversationID, message.MessageID),
                     IsMine = message.SenderUserID == actorUserId,
                     CreatedDate = message.CreatedDate
                 })
@@ -282,7 +296,7 @@ namespace UniYouth.Api.Application.Services
             var recipientUserIds = await ResolveMessageRecipientUserIdsAsync(conversation, senderUserId, isStaff, cancellationToken);
 
             await NotifyMessageRecipientsAsync(conversation, senderUserId, isStaff, recipientUserIds, cancellationToken);
-            await _realtimeDispatcher.DispatchMessageCreatedAsync(messageDto, recipientUserIds, cancellationToken);
+            await _realtimeDispatcher.DispatchMessageCreatedAsync(messageDto, cancellationToken);
 
             return messageDto;
         }
@@ -292,14 +306,8 @@ namespace UniYouth.Api.Application.Services
             int senderUserId,
             bool isStaff,
             SendSupportAttachmentRequestDto request,
-            string webRootPath,
             CancellationToken cancellationToken = default)
         {
-            ValidateAttachment(request.File);
-            var content = string.IsNullOrWhiteSpace(request.Content)
-                ? $"Đã gửi minh chứng: {request.File.FileName}"
-                : NormalizeRequiredText(request.Content, "Nội dung ghi chú không hợp lệ", 1000);
-
             var conversation = await GetConversationEntityAsync(conversationId, cancellationToken);
             EnsureConversationAccess(conversation, senderUserId, isStaff);
 
@@ -308,7 +316,12 @@ namespace UniYouth.Api.Application.Services
                 throw new InvalidOperationException("Cuộc trò chuyện đã đóng, không thể gửi thêm minh chứng");
             }
 
-            var attachmentUrl = await SaveAttachmentAsync(conversationId, request.File, webRootPath, cancellationToken);
+            await ValidateAttachmentAsync(request.File, cancellationToken);
+            var originalName = Path.GetFileName(request.File.FileName.Replace('\\', '/'));
+            var content = string.IsNullOrWhiteSpace(request.Content)
+                ? NormalizeRequiredText($"Đã gửi minh chứng: {originalName}", "Tên tệp quá dài", 1000)
+                : NormalizeRequiredText(request.Content, "Nội dung ghi chú không hợp lệ", 1000);
+            var attachmentUrl = await SaveAttachmentAsync(conversationId, request.File, cancellationToken);
             var now = DateTime.Now;
             var message = new SupportMessage
             {
@@ -334,7 +347,7 @@ namespace UniYouth.Api.Application.Services
             var recipientUserIds = await ResolveMessageRecipientUserIdsAsync(conversation, senderUserId, isStaff, cancellationToken);
 
             await NotifyMessageRecipientsAsync(conversation, senderUserId, isStaff, recipientUserIds, cancellationToken);
-            await _realtimeDispatcher.DispatchMessageCreatedAsync(messageDto, recipientUserIds, cancellationToken);
+            await _realtimeDispatcher.DispatchMessageCreatedAsync(messageDto, cancellationToken);
 
             return messageDto;
         }
@@ -502,7 +515,7 @@ namespace UniYouth.Api.Application.Services
             return conversation;
         }
 
-        private async Task EnsureConversationAccessAsync(
+        public async Task EnsureConversationAccessAsync(
             int conversationId,
             int actorUserId,
             bool isStaff,
@@ -548,7 +561,8 @@ namespace UniYouth.Api.Application.Services
                     SenderCode = item.SenderUser.Code,
                     MessageType = item.MessageType,
                     Content = item.Content,
-                    AttachmentUrl = item.AttachmentUrl,
+                    AttachmentUrl = item.AttachmentUrl == null ? null :
+                        GetAttachmentRoute(item.ConversationID, item.MessageID),
                     IsMine = item.SenderUserID == actorUserId,
                     CreatedDate = item.CreatedDate
                 })
@@ -790,7 +804,7 @@ namespace UniYouth.Api.Application.Services
             }
         }
 
-        private static void ValidateAttachment(IFormFile? file)
+        private static async Task ValidateAttachmentAsync(IFormFile? file, CancellationToken cancellationToken)
         {
             if (file == null || file.Length == 0)
             {
@@ -803,22 +817,78 @@ namespace UniYouth.Api.Application.Services
             }
 
             var extension = Path.GetExtension(file.FileName);
-            if (string.IsNullOrWhiteSpace(extension) || !AllowedAttachmentExtensions.Contains(extension))
+            if (string.IsNullOrWhiteSpace(extension) || !AttachmentTypes.TryGetValue(extension, out var contentType))
             {
                 throw new InvalidOperationException("File minh chứng chỉ hỗ trợ JPG, PNG, WebP hoặc PDF");
             }
+
+            await using var input = file.OpenReadStream();
+            var header = new byte[12];
+            var length = await input.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, cancellationToken);
+            if (!MatchesAttachmentType(header.AsSpan(0, length), contentType))
+            {
+                throw new InvalidOperationException("Nội dung tệp không khớp định dạng minh chứng.");
+            }
         }
 
-        private static async Task<string> SaveAttachmentAsync(
+        private static bool MatchesAttachmentType(ReadOnlySpan<byte> header, string contentType) => contentType switch
+        {
+            "image/jpeg" => header.StartsWith(new byte[] { 0xff, 0xd8, 0xff }),
+            "image/png" => header.StartsWith(new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a }),
+            "image/webp" => header.Length >= 12 && header.StartsWith("RIFF"u8) && header[8..12].SequenceEqual("WEBP"u8),
+            "application/pdf" => header.StartsWith("%PDF-"u8),
+            _ => false
+        };
+
+        private string PrivateAttachmentDirectory(int conversationId) =>
+            Path.Combine(_environment.ContentRootPath, "private-uploads", "support-chat", conversationId.ToString());
+
+        private static string GetAttachmentRoute(int conversationId, int messageId) =>
+            $"/api/support-chat/conversations/{conversationId}/messages/{messageId}/attachment";
+
+        public async Task<SupportAttachment> OpenAttachmentAsync(
+            int conversationId, int messageId, int userId, bool isStaff, CancellationToken cancellationToken)
+        {
+            await EnsureConversationAccessAsync(conversationId, userId, isStaff, cancellationToken);
+            var storedPath = await _context.SupportMessages.AsNoTracking()
+                .Where(item => item.ConversationID == conversationId && item.MessageID == messageId && !item.IsDeleted)
+                .Select(item => item.AttachmentUrl)
+                .SingleOrDefaultAsync(cancellationToken);
+            var privatePrefix = $"/private-uploads/support-chat/{conversationId}/";
+            var legacyPrefix = $"/uploads/support-chat/{conversationId}/";
+            var isPrivate = storedPath?.StartsWith(privatePrefix, StringComparison.Ordinal) == true;
+            if (storedPath == null || (!isPrivate && !storedPath.StartsWith(legacyPrefix, StringComparison.Ordinal)))
+            {
+                throw new KeyNotFoundException("Không tìm thấy minh chứng.");
+            }
+
+            var fileName = storedPath[(isPrivate ? privatePrefix.Length : legacyPrefix.Length)..];
+            if (fileName.Contains('/') || fileName.Contains('\\') || fileName.Contains(':') ||
+                !AttachmentTypes.TryGetValue(Path.GetExtension(fileName), out var contentType))
+            {
+                throw new KeyNotFoundException("Không tìm thấy minh chứng.");
+            }
+
+            var directory = isPrivate
+                ? PrivateAttachmentDirectory(conversationId)
+                : Path.Combine(_environment.WebRootPath, "uploads", "support-chat", conversationId.ToString());
+            try
+            {
+                var stream = new FileStream(Path.Combine(directory, fileName), FileMode.Open, FileAccess.Read, FileShare.Read);
+                return new SupportAttachment(stream, contentType, fileName);
+            }
+            catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+            {
+                throw new KeyNotFoundException("Không tìm thấy minh chứng.", exception);
+            }
+        }
+
+        private async Task<string> SaveAttachmentAsync(
             int conversationId,
             IFormFile file,
-            string webRootPath,
             CancellationToken cancellationToken)
         {
-            var rootPath = string.IsNullOrWhiteSpace(webRootPath)
-                ? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot")
-                : webRootPath;
-            var uploadDirectory = Path.Combine(rootPath, "uploads", "support-chat", conversationId.ToString());
+            var uploadDirectory = PrivateAttachmentDirectory(conversationId);
             Directory.CreateDirectory(uploadDirectory);
 
             var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
@@ -828,7 +898,7 @@ namespace UniYouth.Api.Application.Services
             await using var stream = new FileStream(filePath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             await file.CopyToAsync(stream, cancellationToken);
 
-            return $"/uploads/support-chat/{conversationId}/{fileName}";
+            return $"/private-uploads/support-chat/{conversationId}/{fileName}";
         }
 
         private static string GetStatusName(byte status)

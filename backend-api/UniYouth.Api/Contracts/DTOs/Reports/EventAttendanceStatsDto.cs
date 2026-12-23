@@ -34,6 +34,8 @@
         /// </summary>
         public int? MaxParticipants { get; set; }
 
+        public byte? EventStatus { get; set; }
+
         /// <summary>
         /// Tổng số người đăng ký
         /// </summary>

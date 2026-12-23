@@ -8,9 +8,11 @@ from io import BytesIO
 from typing import Any, Optional
 
 import numpy as np
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from PIL import Image
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 APP_VERSION = os.getenv("FACE_SERVICE_VERSION", "poc-v1")
@@ -30,6 +32,10 @@ MATCH_THRESHOLD = float(os.getenv("FACE_SERVICE_MATCH_THRESHOLD", "0.85"))
 REVIEW_THRESHOLD = float(os.getenv("FACE_SERVICE_REVIEW_THRESHOLD", "0.70"))
 BLURRY_VARIANCE_THRESHOLD = float(os.getenv("FACE_SERVICE_BLURRY_VARIANCE_THRESHOLD", "20"))
 MAX_IMAGE_DIMENSION = int(os.getenv("FACE_SERVICE_MAX_IMAGE_DIMENSION", "640"))
+MAX_JPEG_BYTES = 2 * 1024 * 1024
+MAX_SOURCE_PIXELS = 4096 * 3072
+MAX_PROBE_BASE64 = 4 * ((MAX_JPEG_BYTES + 2) // 3)
+MAX_EMBEDDING_BASE64 = 16 * 1024
 
 LIVENESS_PROVIDER = os.getenv("LIVENESS_SERVICE_PROVIDER", "PassiveLiveness")
 LIVENESS_MODEL_NAME = os.getenv("LIVENESS_SERVICE_MODEL", "rule-based-passive-burst-v1")
@@ -120,11 +126,11 @@ class ReferenceDto(BaseModel):
     faceProfileId: int
     algorithm: str
     version: Optional[str] = None
-    embeddingBase64: str
+    embeddingBase64: str = Field(max_length=MAX_EMBEDDING_BASE64)
 
 
 class ProbeDto(BaseModel):
-    imageBase64: str
+    imageBase64: str = Field(max_length=MAX_PROBE_BASE64)
     mimeType: str
 
 
@@ -183,7 +189,7 @@ class LivenessCaptureDto(BaseModel):
 
 class LivenessProbeFrameDto(BaseModel):
     frameIndex: int
-    imageBase64: str
+    imageBase64: str = Field(max_length=4 * ((LIVENESS_MAX_FRAME_BYTES + 2) // 3))
     capturedAtMs: int
 
 
@@ -215,6 +221,30 @@ class LivenessCheckResponseDto(BaseModel):
 
 app = FastAPI(title="UniYouth Face Service", version=APP_VERSION)
 logger = logging.getLogger("uvicorn.error")
+_inference_slots = asyncio.Semaphore(max(1, int(os.getenv("FACE_SERVICE_MAX_CONCURRENT_REQUESTS", "2"))))
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_: Request, __: RequestValidationError) -> JSONResponse:
+    # Validation can otherwise echo the submitted image or embedding.
+    return JSONResponse(status_code=422, content={"detail": "Invalid face request."})
+
+
+async def _run_inference(operation: Any, request: Any, timeout: float) -> dict[str, Any]:
+    if _inference_slots.locked():
+        raise asyncio.TimeoutError("Inference capacity is busy.")
+
+    await _inference_slots.acquire()
+    task = asyncio.create_task(asyncio.to_thread(operation, request))
+
+    def release_slot(done: asyncio.Task) -> None:
+        _inference_slots.release()
+        if not done.cancelled():
+            done.exception()
+
+    task.add_done_callback(release_slot)
+    # A timed-out thread keeps its slot until the computation actually ends.
+    return await asyncio.wait_for(asyncio.shield(task), timeout=timeout)
 
 
 @lru_cache(maxsize=1)
@@ -259,26 +289,32 @@ def _warm_up_model() -> bool:
 
 def _decode_embedding(embedding_base64: str) -> np.ndarray:
     try:
-        embedding_bytes = base64.b64decode(embedding_base64)
+        embedding_bytes = base64.b64decode(embedding_base64, validate=True)
     except Exception as exc:
         raise InvalidPayloadError("Reference embedding is not valid base64.") from exc
 
+    if not embedding_bytes or len(embedding_bytes) % np.dtype(np.float32).itemsize:
+        raise InvalidPayloadError("Reference embedding size is invalid.")
     embedding = np.frombuffer(embedding_bytes, dtype=np.float32)
-    if embedding.size == 0:
-        raise InvalidPayloadError("Reference embedding is empty.")
+    if not np.isfinite(embedding).all() or not np.any(embedding):
+        raise InvalidPayloadError("Reference embedding values are invalid.")
     return embedding
 
 
 def _decode_image_bytes(image_base64: str, invalid_message: str) -> bytes:
     try:
-        return base64.b64decode(image_base64)
+        return base64.b64decode(image_base64, validate=True)
     except Exception as exc:
         raise InvalidPayloadError(invalid_message) from exc
 
 
 def _load_rgb_image(image_bytes: bytes, invalid_message: str) -> np.ndarray:
+    if not image_bytes or len(image_bytes) > MAX_JPEG_BYTES:
+        raise InvalidPayloadError(invalid_message)
     try:
         with Image.open(BytesIO(image_bytes)) as image:
+            if image.format != "JPEG" or image.width * image.height > MAX_SOURCE_PIXELS:
+                raise InvalidPayloadError(invalid_message)
             rgb_image = image.convert("RGB")
             width, height = rgb_image.size
             max_dimension = max(width, height)
@@ -316,12 +352,17 @@ def _compute_blur_variance(face_image: np.ndarray) -> float:
 def _extract_single_face(image: np.ndarray, detector_backend: str) -> dict[str, Any]:
     deepface = _get_deepface()
 
-    faces = deepface.extract_faces(
-        img_path=image,
-        detector_backend=detector_backend,
-        enforce_detection=False,
-        align=True,
-    )
+    try:
+        faces = deepface.extract_faces(
+            img_path=image,
+            detector_backend=detector_backend,
+            enforce_detection=True,
+            align=True,
+        )
+    except ValueError as exc:
+        if str(exc).startswith("Face could not be detected"):
+            raise NoFaceDetectedError("No face detected.") from exc
+        raise
 
     if not faces:
         raise NoFaceDetectedError("No face detected.")
@@ -761,15 +802,18 @@ async def warm_up_face_service() -> None:
     )
 
 
+@app.get("/health/ready", include_in_schema=False)
+async def readiness() -> dict[str, str]:
+    # ASGI startup completes only after the model and detectors have warmed up.
+    return {"status": "ready"}
+
+
 @app.post("/internal/face/verify", response_model=FaceVerifyResponseDto)
 async def verify_face(request: FaceVerifyRequestDto) -> FaceVerifyResponseDto:
     start = time.perf_counter()
 
     try:
-        result = await asyncio.wait_for(
-            asyncio.to_thread(_verify, request),
-            timeout=REQUEST_TIMEOUT_SECONDS,
-        )
+        result = await _run_inference(_verify, request, REQUEST_TIMEOUT_SECONDS)
 
         processing_time_ms = int((time.perf_counter() - start) * 1000)
         logger.info(
@@ -853,10 +897,7 @@ async def enroll_face(request: FaceEnrollRequestDto) -> FaceEnrollResponseDto:
     start = time.perf_counter()
 
     try:
-        result = await asyncio.wait_for(
-            asyncio.to_thread(_enroll, request),
-            timeout=REQUEST_TIMEOUT_SECONDS,
-        )
+        result = await _run_inference(_enroll, request, REQUEST_TIMEOUT_SECONDS)
 
         processing_time_ms = int((time.perf_counter() - start) * 1000)
         return _build_enroll_response(
@@ -896,10 +937,7 @@ async def check_liveness(request: LivenessCheckRequestDto) -> LivenessCheckRespo
     start = time.perf_counter()
 
     try:
-        result = await asyncio.wait_for(
-            asyncio.to_thread(_check_liveness, request),
-            timeout=LIVENESS_TIMEOUT_SECONDS,
-        )
+        result = await _run_inference(_check_liveness, request, LIVENESS_TIMEOUT_SECONDS)
 
         processing_time_ms = int((time.perf_counter() - start) * 1000)
         logger.info(

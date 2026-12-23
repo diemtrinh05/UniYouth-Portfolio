@@ -333,7 +333,7 @@ namespace UniYouth.Api.Application.Services
         ///    - Khi thay đổi nghiệp vụ, chỉ cần sửa view
         ///    - Không cần chỉnh sửa nhiều đoạn code LINQ
         /// 
-        /// 4. BẢO MẬT & KIỂM SOÁT:
+        /// 4. BẢO MẬT &amp; KIỂM SOÁT:
         ///    - Có thể phân quyền truy cập view ở DB level
         ///    - Ẩn các truy vấn phức tạp khỏi tầng application
         /// </summary>
@@ -342,67 +342,46 @@ namespace UniYouth.Api.Application.Services
             try
             {
                 var scopeInstituteId = await ResolveInstituteScopeAsync(instituteId, unitId);
-                if (scopeInstituteId.HasValue)
-                {
-                    var eventInstituteId = await _context.Events
-                        .Where(e => e.EventID == eventId)
-                        .Select(e => e.InstituteID)
-                        .FirstOrDefaultAsync();
-
-                    if (eventInstituteId == null)
-                    {
-                        throw new KeyNotFoundException($"Không tìm thấy sự kiện với ID {eventId}");
-                    }
-
-                    if (eventInstituteId != scopeInstituteId.Value)
-                    {
-                        throw new UnauthorizedAccessException("Bạn không có quyền xem báo cáo của sự kiện thuộc viện khác");
-                    }
-                }
-
-                // Query từ view để lấy stats
+                // Both tables have UNIQUE(EventID, UserID) in schema v4.
+                // Count the event's eligible registrations once, preserving the view's denominator.
                 var stats = await _context.Database
                     .SqlQuery<EventAttendanceStatsDto>(
                         $@"SELECT 
-                        EventID,
-                        EventName,
-                        StartTime,
-                        MaxParticipants,
-                        ISNULL(TotalRegistrations, 0) AS TotalRegistrations,
-                        ISNULL(ValidAttendances, 0) AS ValidAttendances,
-                        ISNULL(InvalidAttendances, 0) AS InvalidAttendances,
-                        ISNULL(AttendanceRate, 0) AS AttendanceRate
-                    FROM vw_EventAttendanceStats
-                    WHERE EventID = {eventId}")
+                        e.EventID,
+                        e.EventName,
+                        e.StartTime,
+                        e.MaxParticipants,
+                        e.Status AS EventStatus,
+                        s.TotalRegistrations,
+                        s.ValidAttendances,
+                        s.InvalidAttendances,
+                        COALESCE(CAST(s.ValidAttendances * 100.0 /
+                            NULLIF(s.TotalRegistrations, 0) AS decimal(5,2)), 0) AS AttendanceRate
+                    FROM dbo.Events AS e
+                    CROSS APPLY
+                    (
+                        SELECT COUNT(*) AS TotalRegistrations,
+                               COUNT(CASE WHEN a.IsValid = 1 THEN 1 END) AS ValidAttendances,
+                               COUNT(CASE WHEN a.IsValid = 0 THEN 1 END) AS InvalidAttendances
+                        FROM dbo.EventRegistrations AS er
+                        LEFT JOIN dbo.Attendances AS a
+                            ON a.EventID = er.EventID AND a.UserID = er.UserID
+                        WHERE er.EventID = e.EventID AND er.Status = 0
+                    ) AS s
+                    WHERE e.EventID = {eventId}
+                        AND ({scopeInstituteId} IS NULL OR e.InstituteID = {scopeInstituteId})")
                     .FirstOrDefaultAsync();
 
                 if (stats == null)
                 {
-                    // Event không tồn tại hoặc chưa có data
-                    var eventExists = await _context.Events.AnyAsync(e => e.EventID == eventId);
-
-                    if (!eventExists)
+                    if (scopeInstituteId.HasValue && await _context.Events.AnyAsync(e => e.EventID == eventId))
                     {
-                        throw new KeyNotFoundException($"Không tìm thấy sự kiện với ID {eventId}");
+                        throw new UnauthorizedAccessException("Bạn không có quyền xem báo cáo của sự kiện thuộc viện khác");
                     }
-
-                    // Event tồn tại nhưng chưa có đăng ký / điểm danh
-                    var eventEntity = await _context.Events.FindAsync(eventId);
-
-                    return new EventAttendanceStatsDto
-                    {
-                        EventID = eventId,
-                        EventName = eventEntity!.EventName,
-                        StartTime = DateTimeHelper.ToVietnamTime(eventEntity.StartTime),
-                        MaxParticipants = eventEntity.MaxParticipants,
-                        TotalRegistrations = 0,
-                        ValidAttendances = 0,
-                        InvalidAttendances = 0,
-                        AttendanceRate = 0
-                    };
+                    throw new KeyNotFoundException($"Không tìm thấy sự kiện với ID {eventId}");
                 }
 
-                _logger.LogInformation(
+                _logger.LogDebug(
                     "Lấy thống kê điểm danh thành công cho Event {EventId}: " +
                     "Registrations {Registrations}, Valid {Valid}, Invalid {Invalid}, Rate {Rate}%",
                     eventId, stats.TotalRegistrations, stats.ValidAttendances,
@@ -410,7 +389,7 @@ namespace UniYouth.Api.Application.Services
 
                 return stats;
             }
-            catch (KeyNotFoundException)
+            catch (Exception ex) when (ex is KeyNotFoundException or UnauthorizedAccessException)
             {
                 throw;
             }
@@ -721,55 +700,32 @@ namespace UniYouth.Api.Application.Services
                     eventsQuery = eventsQuery.Where(e => e.EventName.Contains(q));
                 }
 
-                var allEvents = await eventsQuery
-                    .Select(e => new
+                var merged =
+                    from activityEvent in eventsQuery
+                    join stat in _context.vw_EventAttendanceStats.AsNoTracking()
+                        on activityEvent.EventID equals stat.EventID
+                    select new
                     {
-                        e.EventID,
-                        e.Status
-                    })
-                    .ToListAsync();
-
-                // Get stats from view
-                var statsFromView = await _context.Database
-                    .SqlQuery<EventStatsListItemDto>(
-                        $@"SELECT 
-                        EventID,
-                        EventName,
-                        StartTime,
-                        '' AS Status,
-                        MaxParticipants,
-                        ISNULL(TotalRegistrations, 0) AS TotalRegistrations,
-                        ISNULL(ValidAttendances, 0) AS ValidAttendances,
-                        ISNULL(InvalidAttendances, 0) AS InvalidAttendances,
-                        ISNULL(AttendanceRate, 0) AS AttendanceRate,
-                        0 AS NotCheckedIn
-                    FROM vw_EventAttendanceStats
-                    ORDER BY StartTime DESC")
-                    .ToListAsync();
-
-                var allowedEventIds = allEvents.Select(e => e.EventID).ToHashSet();
-                statsFromView = statsFromView.Where(s => allowedEventIds.Contains(s.EventID)).ToList();
-
-                // ================================================================
-                // GỘP TRẠNG THÁI SỰ KIỆN VÀ TÍNH SỐ CHƯA ĐIỂM DANH
-                // ================================================================
-                var eventStatusByEventId = allEvents.ToDictionary(e => e.EventID, e => e.Status ?? 0);
-                var merged = statsFromView.Select(stat =>
-                {
-                    stat.Status = eventStatusByEventId.TryGetValue(stat.EventID, out var status)
-                        ? ((EventStatus)status).ToString()
-                        : ((EventStatus)0).ToString();
-                    stat.NotCheckedIn = stat.TotalRegistrations -
-                        (stat.ValidAttendances + stat.InvalidAttendances);
-
-                    return stat;
-                }).ToList();
+                        stat.EventID,
+                        stat.EventName,
+                        stat.StartTime,
+                        Status = activityEvent.Status ?? 0,
+                        stat.MaxParticipants,
+                        TotalRegistrations = stat.TotalRegistrations ?? 0,
+                        ValidAttendances = stat.ValidAttendances ?? 0,
+                        InvalidAttendances = stat.InvalidAttendances ?? 0,
+                        AttendanceRate = stat.AttendanceRate ?? 0m,
+                        NotCheckedIn = (stat.TotalRegistrations ?? 0) -
+                            ((stat.ValidAttendances ?? 0) + (stat.InvalidAttendances ?? 0))
+                    };
 
                 // ================================================================
                 // SORT (whitelist)
                 // ================================================================
                 var isDesc = sortDir.Equals("desc", StringComparison.OrdinalIgnoreCase);
-                IEnumerable<EventStatsListItemDto> ordered;
+                var ordered = isDesc
+                    ? merged.OrderByDescending(x => x.StartTime).ThenByDescending(x => x.EventID)
+                    : merged.OrderBy(x => x.StartTime).ThenBy(x => x.EventID);
 
                 switch (sortBy.ToLowerInvariant())
                 {
@@ -809,34 +765,41 @@ namespace UniYouth.Api.Application.Services
                             : merged.OrderBy(x => x.EventName).ThenBy(x => x.EventID);
                         break;
 
-                    case "starttime":
-                    default:
-                        ordered = isDesc
-                            ? merged.OrderByDescending(x => x.StartTime).ThenByDescending(x => x.EventID)
-                            : merged.OrderBy(x => x.StartTime).ThenBy(x => x.EventID);
-                        break;
                 }
 
-                var totalCount = merged.Count;
-                var pageItems = ordered
-                    .Skip((pageNumber - 1) * pageSize)
-                    .Take(pageSize)
-                    .ToList();
-
-                var averageAttendanceRate = merged.Any()
-                    ? merged.Average(s => s.AttendanceRate)
-                    : 0;
+                var summary = await merged.GroupBy(_ => 1)
+                    .Select(group => new AllEventsAttendanceStatsSummaryDto
+                    {
+                        TotalEvents = group.Count(),
+                        TotalRegistrations = group.Sum(s => s.TotalRegistrations),
+                        TotalValidAttendances = group.Sum(s => s.ValidAttendances),
+                        TotalInvalidAttendances = group.Sum(s => s.InvalidAttendances),
+                        AverageAttendanceRate = group.Average(s => s.AttendanceRate)
+                    })
+                    .SingleOrDefaultAsync() ?? new AllEventsAttendanceStatsSummaryDto();
+                var totalCount = summary.TotalEvents;
+                var offset = (pageNumber - 1L) * pageSize;
+                var pageItems = offset >= totalCount
+                    ? new List<EventStatsListItemDto>()
+                    : (await ordered.Skip((int)offset).Take(pageSize).ToListAsync())
+                        .Select(row => new EventStatsListItemDto
+                        {
+                            EventID = row.EventID,
+                            EventName = row.EventName,
+                            StartTime = row.StartTime,
+                            Status = ((EventStatus)row.Status).ToString(),
+                            MaxParticipants = row.MaxParticipants,
+                            TotalRegistrations = row.TotalRegistrations,
+                            ValidAttendances = row.ValidAttendances,
+                            InvalidAttendances = row.InvalidAttendances,
+                            AttendanceRate = row.AttendanceRate,
+                            NotCheckedIn = row.NotCheckedIn
+                        })
+                        .ToList();
 
                 var response = new AllEventsAttendanceStatsResponseDto
                 {
-                    Summary = new AllEventsAttendanceStatsSummaryDto
-                    {
-                        TotalEvents = totalCount,
-                        TotalRegistrations = merged.Sum(s => s.TotalRegistrations),
-                        TotalValidAttendances = merged.Sum(s => s.ValidAttendances),
-                        TotalInvalidAttendances = merged.Sum(s => s.InvalidAttendances),
-                        AverageAttendanceRate = averageAttendanceRate
-                    },
+                    Summary = summary,
                     Pagination = new PaginationMetaDto
                     {
                         TotalCount = totalCount,

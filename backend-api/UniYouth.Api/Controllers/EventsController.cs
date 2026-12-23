@@ -40,8 +40,12 @@ namespace UniYouth.Api.Controllers
         /// </summary>
         /// <param name="pageNumber">Số trang (mức đánh: 1)</param>
         /// <param name="pageSize">Số bản ghi mới trang (mức đánh: 10, tối đa: 50)</param>
+        /// <param name="status">Lọc theo trạng thái sự kiện</param>
         /// <param name="eventTypeId">Lực theo loại sự kiện</param>
         /// <param name="instituteId">Lực theo viện</param>
+        /// <param name="q">Từ khóa tìm kiếm</param>
+        /// <param name="sortBy">Trường sắp xếp</param>
+        /// <param name="sortDir">Hướng sắp xếp</param>
         /// <param name="startDate">Lực theo thời gian bắt đầu (từ ngày)</param>
         /// <param name="endDate">Lực theo thời gian bắt đầu (đến ngày)</param>
         /// <returns>Danh sách sự kiện có phân trang</returns>

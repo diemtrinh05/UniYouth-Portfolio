@@ -18,7 +18,6 @@ public interface IFaceProfileEnrollmentService
     Task<FaceProfileEnrollmentServiceResult> EnrollAsync(
         int userId,
         EnrollFaceProfileRequestDto request,
-        string webRootPath,
         string? ipAddress = null,
         string? userAgent = null,
         CancellationToken cancellationToken = default);
@@ -63,7 +62,6 @@ public sealed class FaceProfileEnrollmentOtpRequestResult
 public sealed class FaceProfileEnrollmentService : IFaceProfileEnrollmentService
 {
     private const long MaxFaceImageBytes = 2 * 1024 * 1024;
-    private const string UploadFolderName = "faces";
     private const string ReEnrollmentOtpPurpose = "FaceProfileReEnroll";
 
     private readonly UniYouthDbContext _context;
@@ -72,7 +70,6 @@ public sealed class FaceProfileEnrollmentService : IFaceProfileEnrollmentService
     private readonly IPasswordResetOtpService _passwordResetOtpService;
     private readonly IEmailService _emailService;
     private readonly FaceVerificationOptions _options;
-    private readonly IPublicUrlBuilder _publicUrlBuilder;
     private readonly ILogger<FaceProfileEnrollmentService> _logger;
 
     public FaceProfileEnrollmentService(
@@ -82,7 +79,6 @@ public sealed class FaceProfileEnrollmentService : IFaceProfileEnrollmentService
         IPasswordResetOtpService passwordResetOtpService,
         IEmailService emailService,
         IOptions<FaceVerificationOptions> options,
-        IPublicUrlBuilder publicUrlBuilder,
         ILogger<FaceProfileEnrollmentService> logger)
     {
         _context = context;
@@ -91,7 +87,6 @@ public sealed class FaceProfileEnrollmentService : IFaceProfileEnrollmentService
         _passwordResetOtpService = passwordResetOtpService;
         _emailService = emailService;
         _options = options.Value;
-        _publicUrlBuilder = publicUrlBuilder;
         _logger = logger;
     }
 
@@ -236,7 +231,6 @@ public sealed class FaceProfileEnrollmentService : IFaceProfileEnrollmentService
     public async Task<FaceProfileEnrollmentServiceResult> EnrollAsync(
         int userId,
         EnrollFaceProfileRequestDto request,
-        string webRootPath,
         string? ipAddress = null,
         string? userAgent = null,
         CancellationToken cancellationToken = default)
@@ -420,114 +414,80 @@ public sealed class FaceProfileEnrollmentService : IFaceProfileEnrollmentService
             }
         }
 
-        var normalizedWebRootPath = ResolveWebRootPath(webRootPath);
-        var uploadDirectory = Path.Combine(normalizedWebRootPath, "uploads", UploadFolderName);
-        Directory.CreateDirectory(uploadDirectory);
-
-        var fileName = $"face_profile_{userId}_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.jpg";
-        var absoluteFilePath = Path.Combine(uploadDirectory, fileName);
-        var relativeImageUrl = $"/uploads/{UploadFolderName}/{fileName}";
-
-        await File.WriteAllBytesAsync(absoluteFilePath, imageBytes, cancellationToken);
-
-        try
+        // The reference embedding is sufficient for verification. Preserve old
+        // rows and images, but do not persist another copy of the JPEG.
+        var strategy = _context.Database.CreateExecutionStrategy();
+        var now = DateTime.Now;
+        var (profile, replaced) = await strategy.ExecuteAsync(async () =>
         {
-            var now = DateTime.Now;
-            var activeProfiles = await _context.FaceProfiles
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+            var replacedCount = await _context.FaceProfiles
                 .Where(profile => profile.UserID == userId && profile.IsActive == true)
-                .ToListAsync(cancellationToken);
-
-            foreach (var activeProfile in activeProfiles)
-            {
-                activeProfile.IsActive = false;
-                activeProfile.UpdatedDate = now;
-            }
-
-            if (activeProfiles.Count > 0)
-            {
-                await _context.SaveChangesAsync(cancellationToken);
-            }
-
-            var profile = new FaceProfile
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(profile => profile.IsActive, false)
+                    .SetProperty(profile => profile.UpdatedDate, now), cancellationToken);
+            var newProfile = new FaceProfile
             {
                 UserID = userId,
                 FaceEmbedding = embeddingBytes,
                 Algorithm = clientResponse.Model,
                 Version = clientResponse.Version,
                 QualityScore = clientResponse.QualityScore,
-                ImageUrl = relativeImageUrl,
                 IsActive = true,
                 CreatedDate = now,
                 UpdatedDate = now
             };
 
-            _context.FaceProfiles.Add(profile);
-            await _context.SaveChangesAsync(cancellationToken);
-
-            _logger.LogInformation(
-                "Enrolled face profile for user {UserId}. FaceProfileID {FaceProfileId}",
-                userId,
-                profile.FaceProfileID);
-
-            QueueEnrollmentAudit(
-                userId,
-                activeProfiles.Count > 0
-                    ? "FACE_PROFILE_REENROLL_SUCCESS"
-                    : "FACE_PROFILE_ENROLL_SUCCESS",
-                profile.FaceProfileID,
-                new
-                {
-                    profile.FaceProfileID,
-                    profile.QualityScore,
-                    profile.Algorithm,
-                    profile.Version,
-                    ReplacedPreviousProfile = activeProfiles.Count > 0
-                },
-                ipAddress,
-                userAgent);
-
-            await PersistAuditAsync(cancellationToken);
-
-            return new FaceProfileEnrollmentServiceResult
-            {
-                FailureType = FaceProfileEnrollmentFailureType.None,
-                Data = new FaceProfileEnrollmentResultDto
-                {
-                    FaceProfileId = profile.FaceProfileID,
-                    ImageUrl = _publicUrlBuilder.BuildAbsoluteUrl(relativeImageUrl),
-                    QualityScore = profile.QualityScore,
-                    Algorithm = profile.Algorithm ?? string.Empty,
-                    Version = profile.Version ?? string.Empty,
-                    UpdatedDate = profile.UpdatedDate ?? now,
-                    ReplacedPreviousProfile = activeProfiles.Count > 0
-                }
-            };
-        }
-        catch
-        {
+            _context.FaceProfiles.Add(newProfile);
             try
             {
-                if (File.Exists(absoluteFilePath))
-                {
-                    File.Delete(absoluteFilePath);
-                }
+                await _context.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return (newProfile, replacedCount > 0);
             }
-            catch
+            finally
             {
+                _context.Entry(newProfile).State = EntityState.Detached;
             }
+        });
 
-            throw;
-        }
-    }
+        _logger.LogInformation(
+            "Enrolled face profile for user {UserId}. FaceProfileID {FaceProfileId}",
+            userId,
+            profile.FaceProfileID);
 
-    private static string ResolveWebRootPath(string webRootPath)
-    {
-        if (!string.IsNullOrWhiteSpace(webRootPath))
+        QueueEnrollmentAudit(
+            userId,
+            replaced
+                ? "FACE_PROFILE_REENROLL_SUCCESS"
+                : "FACE_PROFILE_ENROLL_SUCCESS",
+            profile.FaceProfileID,
+            new
+            {
+                profile.FaceProfileID,
+                profile.QualityScore,
+                profile.Algorithm,
+                profile.Version,
+                ReplacedPreviousProfile = replaced
+            },
+            ipAddress,
+            userAgent);
+
+        await PersistAuditAsync(cancellationToken);
+
+        return new FaceProfileEnrollmentServiceResult
         {
-            return webRootPath;
-        }
-
-        return Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+            FailureType = FaceProfileEnrollmentFailureType.None,
+            Data = new FaceProfileEnrollmentResultDto
+            {
+                FaceProfileId = profile.FaceProfileID,
+                QualityScore = profile.QualityScore,
+                Algorithm = profile.Algorithm ?? string.Empty,
+                Version = profile.Version ?? string.Empty,
+                UpdatedDate = profile.UpdatedDate ?? now,
+                ReplacedPreviousProfile = replaced
+            }
+        };
     }
 
     private static FaceProfileEnrollmentServiceResult CreateClientFailure(

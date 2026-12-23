@@ -27,6 +27,41 @@ public class AttendanceCheckInPrecheckServiceTests
             null));
 
         Assert.Contains("ATTENDANCE_QR_NOT_FOUND", ex.Message);
+        var audit = await context.AuditLogs.SingleAsync();
+        Assert.Equal("{\"reason\":\"QR_NOT_FOUND\"}", audit.NewValue);
+    }
+
+    [Fact]
+    public async Task PrepareAsync_TreatsLegacyNullScanCountAsZero()
+    {
+        await using var context = CreateContext(nameof(PrepareAsync_TreatsLegacyNullScanCountAsZero));
+        var now = DateTime.Now;
+        context.EventQRCodes.Add(new EventQRCode
+        {
+            QRID = 2,
+            EventID = 1,
+            Event = new Event
+            {
+                EventID = 1,
+                EventName = "Legacy event",
+                CreatedBy = 1,
+                EventTypeID = 1,
+                StartTime = now.AddHours(-1),
+                EndTime = now.AddHours(1)
+            },
+            QRToken = "test-qr",
+            IsActive = true,
+            ValidFrom = now.AddMinutes(-1),
+            ValidUntil = now.AddMinutes(1),
+            ScanLimit = 0,
+            CurrentScans = null
+        });
+        await context.SaveChangesAsync();
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateService(context).PrepareAsync(
+            new CheckInRequestDto { QRToken = "  test-qr  " }, 7, now, null, null));
+
+        Assert.Contains("ATTENDANCE_QR_SCAN_LIMIT_REACHED", failure.Message);
     }
 
     [Fact]

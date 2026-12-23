@@ -8,7 +8,7 @@ namespace UniYouth.Api.Contracts.DTOs.Events.Qr
         public bool? IsActive { get; set; }
 
         /// <summary>
-        /// true  : QR đang trong khoảng thời gian hiệu lực (ValidFrom <= now <= ValidUntil)
+        /// true  : QR đang trong khoảng thời gian hiệu lực (ValidFrom &lt;= now &lt;= ValidUntil)
         /// false : QR ngoài khoảng thời gian hiệu lực
         /// null  : không lọc
         /// </summary>

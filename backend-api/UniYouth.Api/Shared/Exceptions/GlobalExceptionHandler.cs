@@ -9,14 +9,9 @@ namespace UniYouth.Api.Shared.Exceptions
     public sealed class GlobalExceptionHandler : IExceptionHandler
     {
         private readonly ILogger<GlobalExceptionHandler> _logger;
-        private readonly IHostEnvironment _environment;
-
-        public GlobalExceptionHandler(
-            ILogger<GlobalExceptionHandler> logger,
-            IHostEnvironment environment)
+        public GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger)
         {
             _logger = logger;
-            _environment = environment;
         }
 
         public async ValueTask<bool> TryHandleAsync(
@@ -49,15 +44,15 @@ namespace UniYouth.Api.Shared.Exceptions
             }
 
             var traceId = Activity.Current?.Id ?? httpContext.TraceIdentifier;
+            var message = exception switch
+            {
+                DbUpdateException => "Không thể lưu thay đổi do xung đột dữ liệu.",
+                _ when statusCode >= 500 => "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.",
+                _ => exception.Message
+            };
 
             if (!wantsProblemDetails)
             {
-                var message = _environment.IsDevelopment()
-                    ? exception.Message
-                    : statusCode >= 500
-                        ? "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."
-                        : exception.Message;
-
                 httpContext.Response.StatusCode = statusCode;
                 httpContext.Response.ContentType = "application/json";
                 httpContext.Response.Headers["X-Trace-Id"] = traceId;
@@ -67,9 +62,7 @@ namespace UniYouth.Api.Shared.Exceptions
                     {
                         Success = false,
                         Message = message,
-                        Data = _environment.IsDevelopment()
-                            ? new { traceId, detail = exception.ToString() }
-                            : new { traceId }
+                        Data = new { traceId }
                     },
                     cancellationToken);
 
@@ -80,19 +73,9 @@ namespace UniYouth.Api.Shared.Exceptions
             {
                 Status = statusCode,
                 Title = title,
-                Instance = httpContext.Request.Path
+                Instance = httpContext.Request.Path,
+                Detail = message
             };
-
-            if (_environment.IsDevelopment())
-            {
-                problemDetails.Detail = exception.ToString();
-            }
-            else
-            {
-                problemDetails.Detail = statusCode >= 500
-                    ? "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."
-                    : exception.Message;
-            }
 
             problemDetails.Extensions["traceId"] = traceId;
 

@@ -80,12 +80,37 @@ namespace UniYouth.Api.Controllers
         }
 
         /// <summary>
-        /// Lấy lịch sử cộng / trừ điểm chi tiết của user hiện tại
+        /// Thống kê điểm của người dùng hiện tại theo năm dương lịch của sự kiện.
         /// </summary>
-        /// <returns>200 OK với danh sách lịch sử</returns>
+        /// <returns>Tổng điểm ròng, thống kê theo tháng và loại hoạt động.</returns>
         /// <response code="200">Thành công</response>
         /// <response code="401">Chưa xác thực</response>
-        /// <response code="404">Không tìm thấy user</response>
+        /// <response code="400">Năm không nằm trong khoảng hỗ trợ</response>
+        [HttpGet("me/points/analytics")]
+        [ProducesResponseType(typeof(ApiResponseDto<UserPointAnalyticsDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponseDto<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponseDto<object>), StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> GetMyPointsAnalytics(
+            [FromQuery] int? year, CancellationToken cancellationToken)
+        {
+            var selectedYear = year ?? DateTime.Now.Year;
+            if (selectedYear < 2000 || selectedYear > 2100)
+                return BadRequest(new ApiResponseDto<object>
+                {
+                    Success = false,
+                    Message = "Năm phải nằm trong khoảng 2000–2100."
+                });
+
+            var analytics = await _activityPointService.GetUserPointAnalyticsAsync(
+                User.GetUserId(), selectedYear, cancellationToken);
+            return Ok(new ApiResponseDto<UserPointAnalyticsDto>
+            {
+                Success = true,
+                Message = "Lấy thống kê điểm thành công",
+                Data = analytics
+            });
+        }
+
         [HttpGet("me/points/history")]
         [ProducesResponseType(typeof(ApiResponseDto<PaginatedResultDto<PointHistoryItemDto>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponseDto<object>), StatusCodes.Status401Unauthorized)]

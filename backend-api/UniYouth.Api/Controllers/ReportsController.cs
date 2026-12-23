@@ -57,7 +57,7 @@ namespace UniYouth.Api.Controllers
         [ProducesResponseType(typeof(ApiResponseDto<object>), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetEventAttendanceStats(int eventId)
         {
-            _logger.LogInformation(
+            _logger.LogDebug(
                 "Yêu cầu lấy thống kê điểm danh Event {EventId}",
                 eventId);
 
@@ -96,6 +96,7 @@ namespace UniYouth.Api.Controllers
         /// Lấy danh sách chi tiết người dă điểm danh
         /// </summary>
         /// <param name="eventId">ID sự kiện</param>
+        /// <param name="query">Phân trang và bộ lọc danh sách điểm danh</param>
         /// <returns>200 OK với danh sách chi tiết</returns>
         /// <response code="200">Thành công</response>
         /// <response code="401">Chưa xác thực</response>

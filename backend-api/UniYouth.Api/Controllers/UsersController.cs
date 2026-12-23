@@ -361,7 +361,7 @@ namespace UniYouth.Api.Controllers
         /// <summary>
         /// Tải ảnh đại diện cho người dùng hiện tại
         /// </summary>
-        /// <param name="file">Tệp ảnh đại diện (JPG, PNG hoặc WEBP, tối đa 2MB)</param>
+        /// <param name="request">Tệp ảnh đại diện (JPG, PNG hoặc WEBP, tối đa 2MB)</param>
         /// <returns>URL công khai của ảnh đại diện đã tải lên</returns>
         /// <response code="200">Tải ảnh đại diện thành công</response>
         /// <response code="400">Tệp không hợp lệ hoặc lại kiểm tra</response>
@@ -530,14 +530,9 @@ namespace UniYouth.Api.Controllers
             }
 
             var userId = User.GetUserId();
-            var webRootPath = string.IsNullOrWhiteSpace(_environment.WebRootPath)
-                ? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot")
-                : _environment.WebRootPath;
-
             var result = await _faceProfileEnrollmentService.EnrollAsync(
                 userId,
                 request,
-                webRootPath,
                 ClientIpHelper.GetClientIpAddress(HttpContext),
                 Request.Headers["User-Agent"].ToString(),
                 cancellationToken);

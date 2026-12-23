@@ -178,6 +178,14 @@ namespace UniYouth.Api.Application.Services
                 _logger.LogInformation("Refresh token thành công cho UserId {UserId}", user.UserID);
                 return authSession;
             }
+            catch (DbUpdateConcurrencyException ex) when (ex.Entries.All(entry => entry.Entity is RefreshToken))
+            {
+                // SaveChanges rolls back the replacement token when another request has
+                // already rotated or revoked the original token.
+                _context.ChangeTracker.Clear();
+                _logger.LogInformation("Refresh token đã được sử dụng hoặc thu hồi bởi yêu cầu khác.");
+                return null;
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Lỗi khi refresh token");
@@ -217,6 +225,11 @@ namespace UniYouth.Api.Application.Services
                     await _context.SaveChangesAsync();
                 }
 
+                return true;
+            }
+            catch (DbUpdateConcurrencyException ex) when (ex.Entries.All(entry => entry.Entity is RefreshToken))
+            {
+                _context.ChangeTracker.Clear();
                 return true;
             }
             catch (Exception ex)
@@ -390,6 +403,7 @@ namespace UniYouth.Api.Application.Services
                 .Include(uu => uu.Unit)
                 .Where(uu => uu.UserID == userId && uu.Status == 1)
                 .OrderByDescending(uu => uu.JoinDate)
+                .ThenByDescending(uu => uu.UserUnitID)
                 .FirstOrDefaultAsync();
         }
 

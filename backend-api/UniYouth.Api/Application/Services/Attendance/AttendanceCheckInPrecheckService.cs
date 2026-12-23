@@ -35,26 +35,21 @@ public sealed class AttendanceCheckInPrecheckService
         string? ipAddress,
         string? userAgent)
     {
+        var qrToken = request.QRToken.Trim();
         var qrCode = await _context.EventQRCodes
             .Include(qr => qr.Event)
-            .Where(qr => qr.QRToken == request.QRToken)
+            .Where(qr => qr.QRToken == qrToken)
             .FirstOrDefaultAsync();
 
         if (qrCode == null)
         {
-            _logger.LogWarning("Điểm danh thất bại: Không tìm thấy mã QR. User {UserId}, Token: {Token}", userId, request.QRToken);
+            _logger.LogWarning("Điểm danh thất bại: Không tìm thấy mã QR. User {UserId}", userId);
             await _auditService.WriteAsync(
                 userId,
                 "ATTENDANCE_CHECKIN_FAILED",
                 "EventQRCodes",
                 null,
-                new
-                {
-                    reason = "QR_NOT_FOUND",
-                    qrTokenPreview = MaskToken(request.QRToken),
-                    latitude = request.Latitude,
-                    longitude = request.Longitude
-                },
+                new { reason = "QR_NOT_FOUND" },
                 ipAddress,
                 userAgent,
                 now);
@@ -115,7 +110,7 @@ public sealed class AttendanceCheckInPrecheckService
                     $"Mã QR đã hết hạn. Hết hạn lúc: {qrCode.ValidUntil:dd/MM/yyyy HH:mm}"));
         }
 
-        if (qrCode.ScanLimit.HasValue && qrCode.CurrentScans >= qrCode.ScanLimit.Value)
+        if (qrCode.ScanLimit.HasValue && qrCode.CurrentScans.GetValueOrDefault() >= qrCode.ScanLimit.Value)
         {
             await _auditService.WriteAsync(
                 userId,
@@ -286,15 +281,6 @@ public sealed class AttendanceCheckInPrecheckService
         return new AttendanceCheckInPrecheckResult(qrCode, eventEntity, registration, existingAttendance, isFaceRetryFlow);
     }
 
-    private static string MaskToken(string token)
-    {
-        if (string.IsNullOrEmpty(token))
-        {
-            return string.Empty;
-        }
-
-        return token.Length <= 10 ? token[..] : token[..10] + "...";
-    }
 }
 
 public sealed record AttendanceCheckInPrecheckResult(

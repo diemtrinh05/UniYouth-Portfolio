@@ -1,0 +1,12 @@
+**
+!UniYouth.Api/
+!UniYouth.Api/**
+!docker/
+!docker/**
+!DatabaseScripts/
+!DatabaseScripts/20261217_Add_AttendanceCorrections.sql
+**/bin/
+**/obj/
+**/wwwroot/uploads/
+**/appsettings.*.json
+**/.env*

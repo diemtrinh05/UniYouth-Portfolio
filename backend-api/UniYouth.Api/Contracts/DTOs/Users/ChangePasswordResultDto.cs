@@ -19,6 +19,7 @@
         /// <summary>
         /// Thông tin bổ sung (nếu có)
         /// Ví dụ: "Vui lòng đăng nhập lại bằng mật khẩu mới"
+        /// </summary>
         public string? AdditionalInfo { get; set; }
     }
 }

@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using UniYouth.Api.Application.Hubs;
 using UniYouth.Api.Contracts.DTOs.SupportChat;
+using UniYouth.Api.Infrastructure.Data;
+using UniYouth.Api.Shared.Constants;
 
 namespace UniYouth.Api.Application.Services
 {
@@ -8,100 +11,45 @@ namespace UniYouth.Api.Application.Services
     {
         Task DispatchConversationCreatedAsync(SupportConversationDto conversation, CancellationToken cancellationToken = default);
         Task DispatchConversationUpdatedAsync(SupportConversationDto conversation, CancellationToken cancellationToken = default);
-        Task DispatchMessageCreatedAsync(SupportMessageDto message, IReadOnlyCollection<int> recipientUserIds, CancellationToken cancellationToken = default);
+        Task DispatchMessageCreatedAsync(SupportMessageDto message, CancellationToken cancellationToken = default);
         Task DispatchMessagesReadAsync(int conversationId, int userId, int readCount, CancellationToken cancellationToken = default);
     }
 
-    public class SupportChatRealtimeDispatcher : ISupportChatRealtimeDispatcher
+    public class SupportChatRealtimeDispatcher(
+        IHubContext<SupportChatHub> hubContext,
+        UniYouthDbContext context) : ISupportChatRealtimeDispatcher
     {
-        private readonly IHubContext<SupportChatHub> _hubContext;
-        private readonly ILogger<SupportChatRealtimeDispatcher> _logger;
+        public Task DispatchConversationCreatedAsync(SupportConversationDto conversation, CancellationToken cancellationToken = default) =>
+            SendAsync("support_conversation_created", conversation, null, cancellationToken);
 
-        public SupportChatRealtimeDispatcher(
-            IHubContext<SupportChatHub> hubContext,
-            ILogger<SupportChatRealtimeDispatcher> logger)
+        public Task DispatchConversationUpdatedAsync(SupportConversationDto conversation, CancellationToken cancellationToken = default) =>
+            SendAsync("support_conversation_updated", conversation, conversation.ConversationId, cancellationToken);
+
+        public Task DispatchMessageCreatedAsync(SupportMessageDto message, CancellationToken cancellationToken = default) =>
+            SendAsync("support_message_created", message, message.ConversationId, cancellationToken);
+
+        public Task DispatchMessagesReadAsync(int conversationId, int userId, int readCount, CancellationToken cancellationToken = default) =>
+            SendAsync("support_messages_read",
+                new { conversationId, userId, readCount, readAt = DateTime.Now },
+                conversationId, cancellationToken);
+
+        private async Task SendAsync(string eventName, object data, int? conversationId, CancellationToken cancellationToken)
         {
-            _hubContext = hubContext;
-            _logger = logger;
-        }
+            // Check recipients for each event, even for connections created
+            // before a staff role was removed or an account was locked.
+            var userIds = await context.Users.AsNoTracking()
+                .Where(user => user.Status == 1 &&
+                    (user.UserRoles.Any(role => role.Role.RoleName == RoleNames.Admin || role.Role.RoleName == RoleNames.CanBo) ||
+                     context.SupportConversations.Any(item =>
+                         item.ConversationID == conversationId && item.StudentUserID == user.UserID)))
+                .Select(user => user.UserID)
+                .ToListAsync(cancellationToken);
 
-        public Task DispatchConversationCreatedAsync(SupportConversationDto conversation, CancellationToken cancellationToken = default)
-        {
-            _logger.LogDebug("Dispatch support_conversation_created: ConversationID={ConversationId}", conversation.ConversationId);
-            return _hubContext.Clients.Group(SupportChatHubGroups.Staff).SendAsync(
-                "support_conversation_created",
-                conversation,
-                cancellationToken);
-        }
-
-        public async Task DispatchConversationUpdatedAsync(SupportConversationDto conversation, CancellationToken cancellationToken = default)
-        {
-            _logger.LogDebug("Dispatch support_conversation_updated: ConversationID={ConversationId}", conversation.ConversationId);
-
-            await _hubContext.Clients.Group(SupportChatHubGroups.Conversation(conversation.ConversationId)).SendAsync(
-                "support_conversation_updated",
-                conversation,
-                cancellationToken);
-
-            await _hubContext.Clients.Group(SupportChatHubGroups.Staff).SendAsync(
-                "support_conversation_updated",
-                conversation,
-                cancellationToken);
-
-            await _hubContext.Clients.Group(SupportChatHubGroups.User(conversation.StudentUserId)).SendAsync(
-                "support_conversation_updated",
-                conversation,
-                cancellationToken);
-        }
-
-        public async Task DispatchMessageCreatedAsync(
-            SupportMessageDto message,
-            IReadOnlyCollection<int> recipientUserIds,
-            CancellationToken cancellationToken = default)
-        {
-            _logger.LogDebug(
-                "Dispatch support_message_created: ConversationID={ConversationId}, MessageID={MessageId}",
-                message.ConversationId,
-                message.MessageId);
-
-            await _hubContext.Clients.Group(SupportChatHubGroups.Conversation(message.ConversationId)).SendAsync(
-                "support_message_created",
-                message,
-                cancellationToken);
-
-            foreach (var recipientUserId in recipientUserIds.Distinct())
+            if (userIds.Count > 0)
             {
-                await _hubContext.Clients.Group(SupportChatHubGroups.User(recipientUserId)).SendAsync(
-                    "support_message_created",
-                    message,
-                    cancellationToken);
+                await hubContext.Clients.Groups(userIds.Select(SupportChatHubGroups.User).ToArray())
+                    .SendAsync(eventName, data, cancellationToken);
             }
-
-            await _hubContext.Clients.Group(SupportChatHubGroups.Staff).SendAsync(
-                "support_message_created",
-                message,
-                cancellationToken);
-        }
-
-        public async Task DispatchMessagesReadAsync(
-            int conversationId,
-            int userId,
-            int readCount,
-            CancellationToken cancellationToken = default)
-        {
-            var payload = new
-            {
-                conversationId,
-                userId,
-                readCount,
-                readAt = DateTime.Now
-            };
-
-            await _hubContext.Clients.Group(SupportChatHubGroups.Conversation(conversationId)).SendAsync(
-                "support_messages_read",
-                payload,
-                cancellationToken);
         }
     }
 }
-

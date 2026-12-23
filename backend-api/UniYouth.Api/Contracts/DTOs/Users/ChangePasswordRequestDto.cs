@@ -11,6 +11,7 @@ namespace UniYouth.Api.Contracts.DTOs.Users
         /// <summary>
         /// Mật khẩu hiện tại dùng để xác thực
         /// Bắt buộc nhằm ngăn chặn việc đổi mật khẩu trái phép
+        /// </summary>
         [Required(ErrorMessage = "Mật khẩu hiện tại là bắt buộc")]
         [DataType(DataType.Password)]
         public string CurrentPassword { get; set; } = string.Empty;

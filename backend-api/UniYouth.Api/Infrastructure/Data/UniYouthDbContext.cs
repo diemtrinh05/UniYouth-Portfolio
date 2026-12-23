@@ -758,6 +758,7 @@ public partial class UniYouthDbContext : DbContext
             entity.Property(e => e.Code).HasMaxLength(20);
         });
 
+        ConfigureAttendanceCorrections(modelBuilder);
         OnModelCreatingPartial(modelBuilder);
     }
 

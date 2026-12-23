@@ -1,4 +1,3 @@
-using System.Net;
 using Microsoft.AspNetCore.Http;
 
 namespace UniYouth.Api.Shared.Helpers
@@ -7,53 +6,9 @@ namespace UniYouth.Api.Shared.Helpers
     {
         public static string? GetClientIpAddress(HttpContext httpContext)
         {
-            var candidates = new[]
-            {
-                httpContext.Request.Headers["CF-Connecting-IP"].FirstOrDefault(),
-                GetFirstForwardedFor(httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault()),
-                httpContext.Request.Headers["X-Real-IP"].FirstOrDefault(),
-                httpContext.Connection.RemoteIpAddress?.ToString()
-            };
-
-            foreach (var candidate in candidates)
-            {
-                if (TryNormalizeIp(candidate, out var normalizedIp))
-                {
-                    return normalizedIp;
-                }
-            }
-
-            return null;
-        }
-
-        private static string? GetFirstForwardedFor(string? forwardedFor)
-        {
-            if (string.IsNullOrWhiteSpace(forwardedFor))
-            {
-                return null;
-            }
-
-            return forwardedFor
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .FirstOrDefault();
-        }
-
-        private static bool TryNormalizeIp(string? rawIp, out string? normalizedIp)
-        {
-            normalizedIp = null;
-
-            if (string.IsNullOrWhiteSpace(rawIp))
-            {
-                return false;
-            }
-
-            if (!IPAddress.TryParse(rawIp, out var parsedIp))
-            {
-                return false;
-            }
-
-            normalizedIp = parsedIp.ToString();
-            return true;
+            // Only trusted Forwarded Headers middleware can replace the transport address.
+            var address = httpContext.Connection.RemoteIpAddress;
+            return address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4().ToString() : address?.ToString();
         }
     }
 }
