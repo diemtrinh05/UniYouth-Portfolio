@@ -2,7 +2,7 @@
 
 ## Decision
 
-The local publication candidate is validated. The existing repository remains private and its remote main branch awaits separate approval for an update. A targeted local history remediation retained five valid original commits and preserved attribution. The latest code and UI, Docker configuration, automated tests and documentation are integrated, with the project-owned code under MIT. Original historical object IDs and private operational details are retained in the owner's local report.
+The local publication candidate for [UniYouth-Portfolio](https://github.com/diemtrinh05/UniYouth-Portfolio) is validated. The original development repository remains private. A targeted local history remediation retained five valid original commits and preserved attribution. The latest code and UI, Docker configuration, automated tests and documentation are integrated, with the project-owned code under MIT. Original historical object IDs and private operational details are retained in the owner's local report.
 
 ## Validation
 
@@ -27,6 +27,6 @@ The local publication candidate is validated. The existing repository remains pr
 - Android debug APK compilation without Firebase is verified. Physical-device, camera/GPS and notification delivery still require controlled runtime checks.
 - The Face Service is available as an optional local service, but this project does not distribute model weights or claim biometric accuracy.
 - The source-only portfolio targets Android, web administration and API/server components.
-- GitHub-hosted CI and any eventual public release require separate owner approval.
+- GitHub-hosted CI and fresh-clone checks provide additional release verification.
 
 See [publication checklist](PUBLICATION_CHECKLIST.md), [security notes](docs/SECURITY.md), [development guide](docs/DEVELOPMENT_GUIDE.md), [test details](docs/TESTING.md) and [license review](docs/THIRD_PARTY_REVIEW.md).

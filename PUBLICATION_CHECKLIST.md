@@ -4,7 +4,7 @@
 
 The project owner approved a local-only cleanup of the existing repository. All five original commits were retained with their original names, dates and messages. An account-linked GitHub noreply address is used for attribution. Sensitive historical datasets, client and tunnel configuration, personal contact values, obsolete artifacts and unverified launcher graphics were removed. Legitimate non-Android platform source remains in historic commits; this portfolio release targets Android.
 
-The source is prepared for the existing [UniYouth repository](https://github.com/diemtrinh05/UniYouth). Remote update and visibility are separate owner decisions. No model weights, runtime credentials, real biometric samples, SQL dumps or Firebase configuration are distributed.
+This independent portfolio is prepared for [UniYouth-Portfolio](https://github.com/diemtrinh05/UniYouth-Portfolio). The original development repository remains private. Access to the portfolio depends on the applicable release verification. No model weights, runtime credentials, real biometric samples, SQL dumps or Firebase configuration are distributed.
 
 ## Verification
 
@@ -36,4 +36,4 @@ The source is prepared for the existing [UniYouth repository](https://github.com
 
 [README](README.md) · [Architecture](docs/ARCHITECTURE.md) · [Database](docs/DATABASE.md) · [API](docs/API.md) · [Testing](docs/TESTING.md) · [Security](docs/SECURITY.md)
 
-**Status: local validation complete; remote update pending owner approval.**
+**Status: local validation complete; hosted CI and fresh-clone validation are recorded separately during the release.**

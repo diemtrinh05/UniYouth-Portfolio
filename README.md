@@ -2,7 +2,7 @@
 
 ![.NET 8](https://img.shields.io/badge/.NET-8-512BD4) ![Flutter](https://img.shields.io/badge/Flutter-mobile-02569B) ![SQL Server](https://img.shields.io/badge/SQL%20Server-2022-CC2927) ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED)
 
-> Publication review pending. See the [publication checklist](PUBLICATION_CHECKLIST.md) for the clean-copy scope and owner approvals.
+> Portfolio edition of UniYouth with a synthetic-data local demo. See the [publication checklist](PUBLICATION_CHECKLIST.md) for test scope and limitations.
 
 ## Project overview
 
@@ -121,7 +121,7 @@ On-device attendance and face-positive evaluation require further controlled tes
 
 ## License and credits
 
-Original project: [diemtrinh05/UniYouth](https://github.com/diemtrinh05/UniYouth), with ownership confirmed by the project owner. Project-owned source code is licensed under the [MIT License](LICENSE). Third-party libraries, notices, assets and models retain their own terms. Pretrained model weights are not distributed. See [third-party review](docs/THIRD_PARTY_REVIEW.md) and legacy README (historical local reference).
+Original project and portfolio maintained by [diemtrinh05](https://github.com/diemtrinh05). Project-owned source code is licensed under the [MIT License](LICENSE). Third-party libraries, notices, assets and models retain their own terms. Pretrained model weights are not distributed. See [third-party review](docs/THIRD_PARTY_REVIEW.md) and legacy README (historical local reference).
 
 ## Contributions
 
