@@ -1,0 +1,91 @@
+name: uniyouth-perf
+
+services:
+  sql-server:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${PERF_SQL_PASSWORD:?Run docker/perf_lab.py init}
+      MSSQL_MEMORY_LIMIT_MB: ${PERF_SQL_MEMORY_MB:-2048}
+      TZ: Asia/Ho_Chi_Minh
+    mem_limit: 3g
+    volumes: [perf-data:/var/opt/mssql]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          SQLCMDPASSWORD="$$MSSQL_SA_PASSWORD"
+          /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SELECT 1' >/dev/null
+      interval: 4s
+      timeout: 5s
+      retries: 20
+  db-init:
+    image: uniyouth/db-init:local
+    environment:
+      MSSQL_SA_PASSWORD: ${PERF_SQL_PASSWORD:?}
+      UNIYOUTH_DB_NAME: UniYouthPerf
+      UNIYOUTH_DB_APP_PASSWORD: ${PERF_APP_PASSWORD:?}
+      UNIYOUTH_DEMO_ADMIN_PASSWORD: ${PERF_ADMIN_PASSWORD:?}
+      UNIYOUTH_DEMO_MEMBER_PASSWORD: ${PERF_MEMBER_PASSWORD:?}
+    depends_on:
+      sql-server:
+        condition: service_healthy
+  backend-api:
+    image: ${PERF_API_IMAGE:-uniyouth/backend-api:perf-baseline}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      TZ: Asia/Ho_Chi_Minh
+      ConnectionStrings__UniYouth: 'Server=sql-server,1433;Initial Catalog=${PERF_DATABASE:-UniYouthPerf};User ID=uniyouth_app;Password="${PERF_APP_PASSWORD:?}";Encrypt=True;TrustServerCertificate=True'
+      Jwt__Key: ${PERF_JWT_KEY:?}
+      Jwt__Issuer: UniYouth.Perf
+      Jwt__Audience: UniYouth.Perf.Client
+      PublicBaseUrl: http://127.0.0.1:15160
+      Cors__AllowedOrigins__0: http://127.0.0.1:15036
+      FaceVerification__Service__BaseUrl: http://127.0.0.1:1
+      Email__Smtp__Host: ""
+      Email__Smtp__Username: ""
+      Email__Smtp__Password: ""
+      Email__From__Email: ""
+      PushNotifications__Enabled: "false"
+      Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: ${PERF_HTTP_LOG_LEVEL:-Warning}
+      Logging__LogLevel__Microsoft.AspNetCore.Authentication.JwtBearer: ${PERF_AUTH_LOG_LEVEL:-Warning}
+    mem_limit: 1g
+    ports: ["127.0.0.1:15160:8080"]
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080;
+          printf 'GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3;
+          read -r status <&3; [[ "$$status" == HTTP/*" 200 "* ]]
+      interval: 4s
+      timeout: 5s
+      retries: 20
+  web-admin:
+    image: ${PERF_WEB_IMAGE:-uniyouth/web-admin:local}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Hosting__UseHttpsRedirection: "false"
+      CookieSettings__Secure: "false"
+      ApiSettings__BaseUrl: http://backend-api:8080
+      ApiSettings__PublicBaseUrl: http://127.0.0.1:15160
+      ApiSettings__AssetBaseUrl: http://127.0.0.1:15160
+      JwtSettings__SecretKey: ${PERF_JWT_KEY:?}
+      JwtSettings__Issuer: UniYouth.Perf
+      JwtSettings__Audience: UniYouth.Perf.Client
+    mem_limit: 1g
+    ports: ["127.0.0.1:15036:8080"]
+    depends_on:
+      backend-api:
+        condition: service_healthy
+
+volumes:
+  perf-data:

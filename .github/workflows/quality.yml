@@ -1,0 +1,80 @@
+name: Quality checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test backend-api/UniYouth.Api.Tests/UniYouth.Api.Tests.csproj --configuration Release --nologo
+      - run: dotnet build web-admin/UniYouth.Admin/UniYouth.Admin.csproj --configuration Release --nologo
+      - run: dotnet list backend-api/UniYouth.Api/UniYouth.Api.csproj package --vulnerable --include-transitive
+      - run: |
+          node --check web-admin/UniYouth.Admin/wwwroot/js/attendance-index.js
+          node --check docker/smoke_redesign.cjs
+          node --check docker/perf_corrections_browser.cjs
+          python -m py_compile docker/smoke_ui.py docker/smoke_upgrade.py docker/qa_load.py
+          python -m py_compile docker/perf_lab.py docker/perf_probe.py docker/perf_corrections_test.py docker/face_bench.py
+          python -m py_compile docker/perf_points_analytics_test.py
+          python -m py_compile backend-api/services/face-service/app/main.py
+          python -m py_compile docker/check_secret_patterns.py docker/audit_git_history.py
+
+  publication-safety:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: python docker/check_secret_patterns.py
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Validate Compose configuration
+        run: |
+          pwsh -File docker/setup-env.ps1
+          docker compose config --quiet
+      - run: docker build --target backend-api backend-api
+      - run: docker build --target db-init backend-api
+      - run: docker build web-admin
+
+  flutter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile-app
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          flutter-version: '3.47.5'
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub

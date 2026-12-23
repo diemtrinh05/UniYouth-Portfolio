@@ -1,0 +1,175 @@
+name: uniyouth-local
+
+x-local-logging: &local-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  sql-server:
+    logging: *local-logging
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Run docker/setup-env.ps1 first}
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "${SQL_BIND_IP:-127.0.0.1}:${SQL_PORT:-11433}:1433"
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SET NOCOUNT ON; SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 25
+      start_period: 30s
+    restart: unless-stopped
+    networks: [uniyouth]
+
+  db-init:
+    logging: *local-logging
+    image: uniyouth/db-init:local
+    build:
+      context: ./backend-api
+      dockerfile: Dockerfile
+      target: db-init
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Run docker/setup-env.ps1 first}
+      UNIYOUTH_DB_NAME: ${UNIYOUTH_DB_NAME:-UniYouth}
+      UNIYOUTH_DB_APP_PASSWORD: ${UNIYOUTH_DB_APP_PASSWORD:?Run docker/setup-env.ps1 first}
+      UNIYOUTH_DEMO_ADMIN_PASSWORD: ${UNIYOUTH_DEMO_ADMIN_PASSWORD:?Run docker/setup-env.ps1 first}
+      UNIYOUTH_DEMO_MEMBER_PASSWORD: ${UNIYOUTH_DEMO_MEMBER_PASSWORD:?Run docker/setup-env.ps1 first}
+      TZ: Asia/Ho_Chi_Minh
+    depends_on:
+      sql-server:
+        condition: service_healthy
+    restart: "no"
+    networks: [uniyouth]
+
+  backend-api:
+    logging: *local-logging
+    image: uniyouth/backend-api:local
+    build:
+      context: ./backend-api
+      dockerfile: Dockerfile
+      target: backend-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${API_ENVIRONMENT:-Development}
+      ASPNETCORE_URLS: http://+:8080
+      TZ: Asia/Ho_Chi_Minh
+      ConnectionStrings__UniYouth: 'Server=sql-server,1433;Initial Catalog=${UNIYOUTH_DB_NAME:-UniYouth};User ID=uniyouth_app;Password="${UNIYOUTH_DB_APP_PASSWORD:?Run docker/setup-env.ps1 first}";Encrypt=True;TrustServerCertificate=True'
+      Jwt__Key: ${UNIYOUTH_JWT_KEY:?Run docker/setup-env.ps1 first}
+      Jwt__Issuer: ${UNIYOUTH_JWT_ISSUER:-UniYouth.Api}
+      Jwt__Audience: ${UNIYOUTH_JWT_AUDIENCE:-UniYouth.Client}
+      Jwt__ExpireMinutes: ${UNIYOUTH_JWT_EXPIRE_MINUTES:-480}
+      Jwt__RefreshTokenExpireDays: ${UNIYOUTH_REFRESH_EXPIRE_DAYS:-30}
+      PublicBaseUrl: ${API_PUBLIC_URL:-http://localhost:${API_PORT:-5160}}
+      Cors__AllowedOrigins__0: ${ADMIN_PUBLIC_URL:-http://localhost:${ADMIN_PORT:-5036}}
+      PasswordReset__PublicResetBaseUrl: ${ADMIN_PUBLIC_URL:-http://localhost:${ADMIN_PORT:-5036}}
+      FaceVerification__Service__BaseUrl: ${FACE_SERVICE_URL:-http://face-service:8001}
+      FaceVerification__Service__TimeoutSeconds: ${FACE_SERVICE_TIMEOUT_SECONDS:-15}
+      FaceVerification__Observability__LogRequests: "false"
+      FaceVerification__Observability__LogResponses: "false"
+      Email__Smtp__Host: ${SMTP_HOST:-smtp.gmail.com}
+      Email__Smtp__Port: ${SMTP_PORT:-587}
+      Email__Smtp__Username: ${SMTP_USERNAME:-}
+      Email__Smtp__Password: ${SMTP_PASSWORD:-}
+      Email__From__Email: ${SMTP_FROM_EMAIL:-}
+    ports:
+      - "${API_BIND_IP:-127.0.0.1}:${API_PORT:-5160}:8080"
+    volumes:
+      - uploads:/app/wwwroot/uploads
+      - private-uploads:/app/private-uploads
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080;
+          printf 'GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3;
+          read -r status <&3; [[ "$$status" == HTTP/*" 200 "* ]]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 10s
+    restart: unless-stopped
+    networks: [uniyouth]
+
+  web-admin:
+    logging: *local-logging
+    image: uniyouth/web-admin:local
+    build: ./web-admin
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      TZ: Asia/Ho_Chi_Minh
+      Hosting__UseHttpsRedirection: "false"
+      CookieSettings__Secure: "false"
+      ApiSettings__BaseUrl: http://backend-api:8080
+      ApiSettings__PublicBaseUrl: ${API_PUBLIC_URL:-http://localhost:${API_PORT:-5160}}
+      ApiSettings__AssetBaseUrl: ${API_PUBLIC_URL:-http://localhost:${API_PORT:-5160}}
+      JwtSettings__SecretKey: ${UNIYOUTH_JWT_KEY:?Run docker/setup-env.ps1 first}
+      JwtSettings__Issuer: ${UNIYOUTH_JWT_ISSUER:-UniYouth.Api}
+      JwtSettings__Audience: ${UNIYOUTH_JWT_AUDIENCE:-UniYouth.Client}
+      GoogleMaps__ApiKey: ${GOOGLE_MAPS_API_KEY:-}
+    ports:
+      - "${ADMIN_BIND_IP:-127.0.0.1}:${ADMIN_PORT:-5036}:8080"
+    volumes:
+      - admin-keys:/home/app/.aspnet/DataProtection-Keys
+    depends_on:
+      backend-api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080;
+          printf 'GET /Account/Login HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3;
+          read -r status <&3; [[ "$$status" == HTTP/*" 200 "* ]]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 10s
+    restart: unless-stopped
+    networks: [uniyouth]
+
+  face-service:
+    profiles: ["face"]
+    logging: *local-logging
+    image: uniyouth/face-service:local
+    build: ./backend-api/services/face-service
+    environment:
+      FACE_SERVICE_TIMEOUT_SECONDS: ${FACE_SERVICE_TIMEOUT_SECONDS:-15}
+      LIVENESS_SERVICE_TIMEOUT_SECONDS: ${LIVENESS_SERVICE_TIMEOUT_SECONDS:-15}
+      TF_NUM_INTRAOP_THREADS: "2"
+      TF_NUM_INTEROP_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+    volumes:
+      - face-models:/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8001/health/ready', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15m
+    restart: "on-failure:3"
+    networks: [uniyouth]
+
+networks:
+  uniyouth:
+
+volumes:
+  sql-data:
+  uploads:
+  private-uploads:
+  admin-keys:
+  face-models:
