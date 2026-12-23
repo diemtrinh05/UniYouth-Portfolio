@@ -103,7 +103,7 @@ flutter analyze
 flutter test
 ```
 
-The final local run includes a fresh Docker initialization, API integration, Chromium and Flutter checks. The [test report](docs/TESTING.md) records results and limitations. [GitHub Actions](.github/workflows/quality.yml) is configured; hosted execution is pending. The clean review snapshot passes the heuristic publication-safety scan. The inherited repository and its history still contain excluded data.
+The final local run includes a fresh Docker initialization, API integration, Chromium and Flutter checks. The [test report](docs/TESTING.md) records results and limitations. [GitHub Actions](https://github.com/diemtrinh05/UniYouth-Portfolio/actions) completed successfully for the portfolio release, including the publication-safety check. The portfolio has its own sanitized Git history; the development repository remains private.
 
 ## Performance
 

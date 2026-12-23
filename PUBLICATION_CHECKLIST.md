@@ -4,7 +4,7 @@
 
 The project owner approved a local-only cleanup of the existing repository. All five original commits were retained with their original names, dates and messages. An account-linked GitHub noreply address is used for attribution. Sensitive historical datasets, client and tunnel configuration, personal contact values, obsolete artifacts and unverified launcher graphics were removed. Legitimate non-Android platform source remains in historic commits; this portfolio release targets Android.
 
-This independent portfolio is prepared for [UniYouth-Portfolio](https://github.com/diemtrinh05/UniYouth-Portfolio). The original development repository remains private. Access to the portfolio depends on the applicable release verification. No model weights, runtime credentials, real biometric samples, SQL dumps or Firebase configuration are distributed.
+This independent portfolio is prepared for [UniYouth-Portfolio](https://github.com/diemtrinh05/UniYouth-Portfolio). The original development repository remains private. Portfolio release verification passed and the independent repository is public. No model weights, runtime credentials, real biometric samples, SQL dumps or Firebase configuration are distributed.
 
 ## Verification
 
@@ -22,7 +22,7 @@ This independent portfolio is prepared for [UniYouth-Portfolio](https://github.c
 | Swagger / readiness | PASS — 70 paths, HTTP 200, no personal contact email |
 | Face dependency build | PASS — no model weights downloaded or tested |
 | JavaScript / Python syntax | PASS |
-| GitHub-hosted CI | Pending authorized remote update |
+| GitHub-hosted CI | PASS on portfolio release |
 
 ## Rights and configuration
 
@@ -36,4 +36,4 @@ This independent portfolio is prepared for [UniYouth-Portfolio](https://github.c
 
 [README](README.md) · [Architecture](docs/ARCHITECTURE.md) · [Database](docs/DATABASE.md) · [API](docs/API.md) · [Testing](docs/TESTING.md) · [Security](docs/SECURITY.md)
 
-**Status: local validation complete; hosted CI and fresh-clone validation are recorded separately during the release.**
+**Status: portfolio release validated and published.**
